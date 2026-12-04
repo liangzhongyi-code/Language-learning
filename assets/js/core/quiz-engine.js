@@ -13,6 +13,7 @@
  */
 
 import { shuffle, sample } from './shuffle.js';
+import { weightedSample } from './quiz-frequency.js';
 import { speakTextOf } from './speech-text.js';
 import { kanaPool } from './kana.js';
 import { KANA_SCRIPT_KEYS, kanaEntries, kanaFilter, buildKanaQuestion } from './kana-quiz.js';
@@ -522,15 +523,22 @@ function buildJlptReadingQuestion(item, { rng }) {
  * 與閱讀題不同，最後一篇不截斷：讀完一篇長文只答前兩題就換下一篇，
  * 等於白讀了後半的考點。代價是題數可能比指定的多，最多多出一篇減一題。
  */
-function sampleJlptQuestions(pool, count, rng) {
+function sampleJlptQuestions(pool, count, rng, weights = null) {
   const groups = new Map();
   for (const item of pool) {
     const key = item.passageId ?? item.id;
     if (!groups.has(key)) groups.set(key, []);
     groups.get(key).push(item);
   }
+  const keys = [...groups.keys()];
+  const orderedKeys = weights
+    ? weightedSample(keys, keys.length, (key) => {
+      const list = groups.get(key);
+      return list.reduce((sum, item) => sum + (weights[item.id] ?? 1), 0) / list.length;
+    }, rng)
+    : shuffle(keys, rng);
   const picked = [];
-  for (const key of shuffle([...groups.keys()], rng)) {
+  for (const key of orderedKeys) {
     if (picked.length >= count) break;
     picked.push(...groups.get(key).sort((a, b) => (a.questionNo ?? 0) - (b.questionNo ?? 0)));
   }
@@ -544,15 +552,22 @@ function sampleJlptQuestions(pool, count, rng) {
  * 每一題都要重讀一篇新文章，一局下來等於讀了十篇。
  * 按篇抽才會形成「讀一篇、答完它的三四題、再換下一篇」的節奏。
  */
-function sampleReadingQuestions(pool, count, rng) {
+function sampleReadingQuestions(pool, count, rng, weights = null) {
   const byPassage = new Map();
   for (const item of pool) {
     if (!byPassage.has(item.passageId)) byPassage.set(item.passageId, []);
     byPassage.get(item.passageId).push(item);
   }
 
+  const keys = [...byPassage.keys()];
+  const orderedKeys = weights
+    ? weightedSample(keys, keys.length, (passageId) => {
+      const list = byPassage.get(passageId);
+      return list.reduce((sum, item) => sum + (weights[item.id] ?? 1), 0) / list.length;
+    }, rng)
+    : shuffle(keys, rng);
   const picked = [];
-  for (const passageId of shuffle([...byPassage.keys()], rng)) {
+  for (const passageId of orderedKeys) {
     if (picked.length >= count) break;
     picked.push(...byPassage.get(passageId));
   }
@@ -780,6 +795,10 @@ export function buildSession({
    * 而 core 不碰瀏覽器——由畫面層算好清單再傳進來，分層才守得住。
    */
   onlyIds = null,
+  /**
+   * 逐題出題權重表（{ [id]: weight }）。null 表示全部等權重，維持純均勻抽樣。
+   */
+  weights = null,
   direction = 'zh2target',
   count = 10,
   rng = Math.random,
@@ -860,10 +879,12 @@ export function buildSession({
    * 只有一題一筆時照舊逐題抽，N5 的出題結果與加入讀解前完全相同。
    */
   const picked = source === 'reading'
-    ? sampleReadingQuestions(scoped, count, rng)
+    ? sampleReadingQuestions(scoped, count, rng, weights)
     : source === 'jlpt' && scoped.some((item) => item.passageId)
-      ? sampleJlptQuestions(scoped, count, rng)
-      : sample(scoped, count, rng);
+      ? sampleJlptQuestions(scoped, count, rng, weights)
+      : weights
+        ? weightedSample(scoped, count, (item) => weights[item.id] ?? 1, rng)
+        : sample(scoped, count, rng);
 
   /**
    * 干擾選項的第一段是「同 category」，分桶一次就不必每題掃全表。

@@ -1,8 +1,10 @@
 import { PALETTES, BACKGROUNDS, STYLES, normalizeAppearance } from '../core/appearance.js';
-import { loadPrefs, savePrefs, PREFS_KEY, PREFS_IMPORTED_EVENT } from './prefs.js';
+import { FREQUENCY_PRESETS, normalizeQuizFrequency, frequencySummary } from '../core/quiz-frequency.js';
+import { loadPrefs, savePrefs, PREFS_KEY, PREFS_IMPORTED_EVENT, PREFS_CHANGED_EVENT } from './prefs.js';
 
 export const APPEARANCE_EVENT = 'lang-learn:appearance-changed';
 let state = normalizeAppearance(loadPrefs());
+let freqState = normalizeQuizFrequency(loadPrefs());
 let panel;
 const motionPreference = window.matchMedia?.('(prefers-reduced-motion: reduce)');
 
@@ -25,6 +27,21 @@ function apply() {
     const key = input.dataset.appearance;
     input.checked = input.type === 'checkbox' ? state[key] : state[key] === input.value;
   });
+  panel?.querySelectorAll?.('[data-freq-preset]')?.forEach((input) => {
+    input.checked = freqState.quizFreqPreset === input.value;
+  });
+  const weakSlider = panel?.querySelector?.('[data-freq-range="weak"]');
+  if (weakSlider) weakSlider.value = freqState.quizWeakWeight;
+  const masteredSlider = panel?.querySelector?.('[data-freq-range="mastered"]');
+  if (masteredSlider) masteredSlider.value = freqState.quizMasteredWeight;
+  const weakOut = panel?.querySelector?.('[data-freq-value="weak"]');
+  if (weakOut) weakOut.textContent = `${freqState.quizWeakWeight}×`;
+  const masteredOut = panel?.querySelector?.('[data-freq-value="mastered"]');
+  if (masteredOut) masteredOut.textContent = `${freqState.quizMasteredWeight}×`;
+  const freqNote = panel?.querySelector?.('[data-freq-summary]');
+  if (freqNote) {
+    freqNote.textContent = `${freqState.quizFreqPreset === 'custom' ? '自訂倍率：' : ''}${frequencySummary(freqState)}`;
+  }
   syncSystemEffects();
   window.dispatchEvent(new Event(APPEARANCE_EVENT));
 }
@@ -38,13 +55,36 @@ export function setAppearance(key, value) {
   if (status) status.textContent = saved ? '已套用並儲存。' : '已套用；瀏覽器無法保存，重新開啟後可能恢復預設。';
 }
 
+export function setQuizFrequency(patch) {
+  const nextRaw = Object.prototype.hasOwnProperty.call(patch, 'quizFreqPreset')
+    ? { quizFreqPreset: patch.quizFreqPreset }
+    : {
+      quizFreqPreset: 'custom',
+      quizWeakWeight: patch.quizWeakWeight ?? freqState.quizWeakWeight,
+      quizMasteredWeight: patch.quizMasteredWeight ?? freqState.quizMasteredWeight,
+    };
+  freqState = normalizeQuizFrequency(nextRaw);
+  const saved = savePrefs({
+    ...loadPrefs(),
+    quizFreqPreset: freqState.quizFreqPreset,
+    quizWeakWeight: freqState.quizWeakWeight,
+    quizMasteredWeight: freqState.quizMasteredWeight,
+  });
+  apply();
+  const status = panel?.querySelector('[data-appearance-status]');
+  if (status) status.textContent = saved ? '已套用並儲存。' : '已套用；瀏覽器無法保存，重新開啟後可能恢復預設。';
+}
+
 function reload() {
-  state = normalizeAppearance(loadPrefs());
+  const loaded = loadPrefs();
+  state = normalizeAppearance(loaded);
+  freqState = normalizeQuizFrequency(loaded);
   apply();
 }
 
 apply();
 window.addEventListener(PREFS_IMPORTED_EVENT, reload);
+window.addEventListener(PREFS_CHANGED_EVENT, reload);
 if (motionPreference?.addEventListener) motionPreference.addEventListener('change', syncSystemEffects);
 else motionPreference?.addListener?.(syncSystemEffects);
 window.addEventListener('storage', (event) => {
@@ -73,6 +113,17 @@ export function appearanceHtml() {
       <label class="appearance-effects"><input type="checkbox" data-appearance="reducedEffects">降低特效</label>
       <p class="appearance-note">勾選後關閉動態、微塵與磨砂模糊，並降低柔光強度；測驗卡片一律使用實心底色。</p>
       <p class="appearance-note" data-system-effects hidden>系統目前已啟用「減少動態」：停止動畫、關閉磨砂模糊並降低柔光強度，保留靜態微塵；勾選「降低特效」仍會關閉微塵。</p>
+      <fieldset class="freq-fieldset"><legend>自由測驗出題頻率</legend>
+        <div class="appearance-modes freq-presets">
+          ${FREQUENCY_PRESETS.map((p) => `<label><input type="radio" name="quiz-freq-preset" data-freq-preset value="${p.value}">${p.label}</label>`).join('')}
+        </div>
+        <p class="freq-summary-note" data-freq-summary></p>
+        <details class="freq-advanced">
+          <summary>進階倍率微調</summary>
+          <label class="freq-range-row"><span>易錯題加權</span><input type="range" min="1" max="5" step="0.5" data-freq-range="weak"><output data-freq-value="weak"></output></label>
+          <label class="freq-range-row"><span>已答對題降權</span><input type="range" min="0.1" max="1" step="0.1" data-freq-range="mastered"><output data-freq-value="mastered"></output></label>
+        </details>
+      </fieldset>
       <p class="appearance-status" data-appearance-status role="status" aria-live="polite">選擇會自動保存，也會跟著備份匯出。</p>
     </section>
   </details>`;
@@ -99,7 +150,15 @@ export function bindAppearance() {
   };
   panel.addEventListener('change', (event) => {
     const input = event.target;
-    if (input.dataset.appearance) setAppearance(input.dataset.appearance, input.type === 'checkbox' ? input.checked : input.value);
+    if (input.dataset?.appearance) {
+      setAppearance(input.dataset.appearance, input.type === 'checkbox' ? input.checked : input.value);
+    } else if (input.dataset?.freqPreset !== undefined) {
+      setQuizFrequency({ quizFreqPreset: input.value });
+    } else if (input.dataset?.freqRange === 'weak') {
+      setQuizFrequency({ quizWeakWeight: input.value });
+    } else if (input.dataset?.freqRange === 'mastered') {
+      setQuizFrequency({ quizMasteredWeight: input.value });
+    }
   });
   panel.querySelector('[data-appearance-close]').addEventListener('click', () => close(true));
   panel.addEventListener('keydown', (event) => {

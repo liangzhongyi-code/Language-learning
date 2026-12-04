@@ -2836,7 +2836,204 @@ html.has-keyboard .cz-word .key { display: inline-flex; }
   color: var(--text);
   font: inherit;
 }
+
+/* ── 自由測驗出題頻率設定（測驗頁 & 外觀設定面板） ── */
+.freq-fieldset { margin-top: var(--size-3); }
+.freq-presets { flex-wrap: wrap; gap: 6px; }
+.freq-summary-note { margin: 8px 0 0; font-size: 12.5px; color: var(--dim); line-height: 1.5; }
+.freq-advanced {
+  margin-top: var(--size-2);
+  padding: 10px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+}
+.freq-advanced > summary {
+  cursor: pointer;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--accent);
+}
+.freq-advanced-body {
+  display: grid;
+  gap: 10px;
+  margin-top: 10px;
+}
+.freq-range-row {
+  display: grid;
+  grid-template-columns: minmax(9.5rem, auto) 1fr auto;
+  align-items: center;
+  gap: 10px;
+  font-size: 13.5px;
+  color: var(--text);
+  margin-top: 8px;
+}
+.freq-range-row input[type="range"] {
+  width: 100%;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+.freq-range-row output {
+  min-width: 3.1em;
+  text-align: right;
+  font-family: var(--font-mono);
+  font-weight: 700;
+  color: var(--accent);
+}
+.chip.is-custom-badge {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent);
+  cursor: default;
+}
+
+/* ── 問題回報頁 & 管理後台回報收件箱 ── */
+.wrap.report-page { max-width: 820px; }
+.report-form-card, .report-history-card { margin-top: var(--size-4); }
+.report-sec-title { margin: 0 0 var(--size-2); font-size: 18px; }
+.report-textarea {
+  width: 100%;
+  min-height: 120px;
+  resize: vertical;
+  line-height: 1.65;
+}
+.report-history-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--size-2);
+  margin-bottom: var(--size-3);
+}
+.report-list, .admin-report-list {
+  display: grid;
+  gap: var(--size-3);
+}
+.report-item {
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-2);
+}
+.report-item-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+  font-size: 13px;
+  margin-bottom: 6px;
+}
+.report-status {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 9px;
+  border-radius: var(--radius-pill);
+  font-size: 12px;
+  font-weight: 700;
+  border: 1px solid var(--border-strong);
+}
+.report-status.is-open {
+  color: var(--warn);
+  border-color: var(--warn);
+  background: color-mix(in srgb, var(--warn) 12%, transparent);
+}
+.report-status.is-read {
+  color: var(--accent);
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.report-status.is-resolved {
+  color: var(--ok);
+  border-color: var(--ok);
+  background: color-mix(in srgb, var(--ok) 12%, transparent);
+}
+.report-cat {
+  color: var(--dim);
+  font-weight: 600;
+}
+.report-who {
+  color: var(--text);
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+.report-time {
+  margin-left: auto;
+  color: var(--mute);
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+}
+.report-item-title {
+  margin: 0 0 6px;
+  font-size: 16px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.report-item-detail {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: var(--dim);
+  font-size: 14.5px;
+  line-height: 1.65;
+}
+.report-item-meta {
+  margin: 8px 0 0;
+  font-size: 12.5px;
+  color: var(--mute);
+  overflow-wrap: anywhere;
+}
+.admin-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: var(--size-3);
+}
+.admin-report-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: var(--size-4);
+}
+.admin-report-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+}
+.admin-report-code {
+  margin-top: 8px;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+}
+.admin-report-code > summary {
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--accent);
+}
+.admin-report-pre {
+  margin: 8px 0 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  color: var(--text);
+}
+.admin-report-raw {
+  margin: 8px 0 0;
+  word-break: break-all;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--mute);
+}
 @media (max-width: 640px) {
   .cloud-menu { position: static; }
   .cloud-menu-panel { position: absolute; right: 1rem; }
+  .freq-range-row { grid-template-columns: 1fr auto; }
+  .freq-range-row > span { grid-column: 1 / -1; }
+  .report-time { margin-left: 0; }
 }

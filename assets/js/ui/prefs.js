@@ -14,6 +14,11 @@ export const PREFS_KEY = 'lang-learn.prefs.v1';
  */
 export const PREFS_IMPORTED_EVENT = 'lang-learn:prefs-imported';
 
+/**
+ * 同頁元件修改偏好後派發，讓設定面板與測驗設定即時同步。
+ */
+export const PREFS_CHANGED_EVENT = 'lang-learn:prefs-changed';
+
 const DEFAULTS = {
   /**
    * 全站顯示模式：dark / light。預設延續原本的深色介面。
@@ -44,6 +49,13 @@ const DEFAULTS = {
    * 由 migratePrefs 在合併預設值或本機偏好前轉成對應的模式。
    */
   kanjiMode: 'show',
+  /**
+   * 自由測驗的出題頻率設定：預設模式（balanced / weak / fresh / random / custom）
+   * 與易錯題加權、已答對題降權倍率。
+   */
+  quizFreqPreset: 'balanced',
+  quizWeakWeight: '2.5',
+  quizMasteredWeight: '0.5',
   /**
    * 這台裝置上出現過實體鍵盤的按鍵。
    *
@@ -100,6 +112,9 @@ export function setPref(key, value) {
 export function savePrefs(prefs) {
   try {
     window.localStorage.setItem(PREFS_KEY, JSON.stringify(prefs));
+    if (typeof Event === 'function' && typeof window.dispatchEvent === 'function') {
+      window.dispatchEvent(new Event(PREFS_CHANGED_EVENT));
+    }
     return true;
   } catch {
     /* 無痕模式或容量已滿：這次的偏好不保存，但畫面照常運作 */

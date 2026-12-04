@@ -112,7 +112,7 @@ export function workerEnv(DB, overrides = {}) {
  * 清空全部資料表，讓同一個測試檔內的案例互不影響。
  */
 export async function clearTables(DB) {
-  for (const table of ['allowed_emails', 'users', 'sessions', 'login_states', 'snapshots', 'snapshot_chunks', 'upload_log']) {
+  for (const table of ['allowed_emails', 'users', 'sessions', 'login_states', 'snapshots', 'snapshot_chunks', 'upload_log', 'issue_reports']) {
     await DB.prepare(`DELETE FROM ${table}`).run();
   }
 }

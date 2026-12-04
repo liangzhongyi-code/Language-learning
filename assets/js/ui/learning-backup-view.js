@@ -35,7 +35,8 @@ const COUNT_LABEL = [
  * 其餘 UI 偏好對應 prefs.js 的預設值，hideKanji 已由 loadPrefs 遷移，不重複計數。
  */
 const DEFAULT_PORTABLE_PREFS = { ...normalizeAppearance({}), ...defaultFeedbackPrefs(),
-  grammarLines: true, keyboardSeen: false, kanaMode: 'both', readingAskIn: 'zh', kanjiMode: 'show' };
+  grammarLines: true, keyboardSeen: false, kanaMode: 'both', readingAskIn: 'zh', kanjiMode: 'show',
+  quizFreqPreset: 'balanced', quizWeakWeight: '2.5', quizMasteredWeight: '0.5' };
 
 const REASON_LABEL = { restore: '匯入備份前', 'before-revert': '回到還原點前', google: 'Google 還原前' };
 
@@ -64,7 +65,7 @@ function summaryOf(counts) {
 export function portablePrefs() {
   const allowed = new Set(['reducedEffects', 'grammarLines', 'keyboardSeen', 'hideKanji', 'quietMode',
     'voiceEnabled', 'effectsEnabled', 'hapticsEnabled', 'theme', 'palette', 'background', 'style', 'kanaMode',
-    'readingAskIn', 'kanjiMode']);
+    'readingAskIn', 'kanjiMode', 'quizFreqPreset', 'quizWeakWeight', 'quizMasteredWeight']);
   const prefs = loadPrefs();
   return Object.fromEntries(Object.entries(prefs).filter(([key, value]) => allowed.has(key)
     && (typeof value === 'boolean' || (typeof value === 'string' && value.length <= 80))));

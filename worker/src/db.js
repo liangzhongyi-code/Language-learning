@@ -126,6 +126,7 @@ export async function deleteSession(db, tokenHash) {
  */
 export async function deleteAccount(db, userId) {
   await db.batch([
+    db.prepare('DELETE FROM issue_reports WHERE user_id = ?').bind(userId),
     db.prepare('DELETE FROM snapshot_chunks WHERE user_id = ?').bind(userId),
     db.prepare('DELETE FROM snapshots WHERE user_id = ?').bind(userId),
     db.prepare('DELETE FROM upload_log WHERE user_id = ?').bind(userId),
@@ -316,4 +317,102 @@ export async function removeMember(db, { email, expectedRole, actor, tokenHash, 
     db.prepare(`DELETE FROM allowed_emails WHERE ${guard}`).bind(...args),
   ]);
   return (deleted.meta?.changes ?? 0) > 0;
+}
+
+/**
+ * 查詢使用者近期回報次數，用於防止短時間洗版。
+ */
+export async function recentReports(db, userId, since) {
+  return db
+    .prepare('SELECT COUNT(*) AS count, MIN(created_at) AS oldest FROM issue_reports WHERE user_id = ? AND created_at > ?')
+    .bind(userId, since)
+    .first();
+}
+
+/**
+ * 在同一交易內核對 session 授權與頻率上限後寫入問題回報。
+ */
+export async function insertIssueReport(db, {
+  id, userId, userEmail, tokenHash, mode, category, pagePath, summary, detail, issueCode, now, since, rateLimit,
+}) {
+  const accessArgs = [mode, tokenHash, now, userId];
+  const recentSql = 'SELECT COUNT(*) AS count, MIN(created_at) AS oldest FROM issue_reports WHERE user_id = ? AND created_at > ?';
+  const canWrite = `(${SNAPSHOT_ACCESS}) AND (SELECT COUNT(*) FROM issue_reports WHERE user_id = ? AND created_at > ?) < ?`;
+  const [accessRes, recentRes, insertRes] = await db.batch([
+    db.prepare(SNAPSHOT_ACCESS).bind(...accessArgs),
+    db.prepare(recentSql).bind(userId, since),
+    db.prepare(
+      'INSERT INTO issue_reports(id, user_id, user_email, category, page_path, summary, detail, issue_code, status, created_at, updated_at, resolved_by) '
+        + `SELECT ?, ?, ?, ?, ?, ?, ?, ?, 'open', ?, ?, NULL WHERE ${canWrite}`,
+    ).bind(
+      id, userId, normalizeEmail(userEmail), category, pagePath, summary, detail, issueCode, now, now,
+      ...accessArgs, userId, since, rateLimit,
+    ),
+  ]);
+  return {
+    access: accessRes.results[0],
+    recent: recentRes.results[0],
+    written: (insertRes.meta?.changes ?? 0) === 1,
+  };
+}
+
+/**
+ * 查詢某位使用者自己送出的問題回報（新到舊，最多 30 筆）。
+ */
+export async function listUserReports(db, userId, limit = 30) {
+  const { results } = await db
+    .prepare(
+      'SELECT id, category, page_path, summary, detail, issue_code, status, created_at, updated_at '
+        + 'FROM issue_reports WHERE user_id = ? ORDER BY created_at DESC LIMIT ?',
+    )
+    .bind(userId, limit)
+    .all();
+  return results;
+}
+
+/**
+ * 管理後台查詢問題回報列表（含回報者暱稱與各狀態計數）。
+ * 待處理排最前，其次已讀，再來已解決；同狀態依時間新到舊。
+ */
+export async function listAdminReports(db, { status = null, limit = 100 } = {}) {
+  const filter = status ? 'WHERE r.status = ?' : '';
+  const listStmt = db.prepare(
+    'SELECT r.id, r.user_email, a.nickname AS user_nickname, r.category, r.page_path, '
+      + 'r.summary, r.detail, r.issue_code, r.status, r.created_at, r.updated_at, r.resolved_by '
+      + 'FROM issue_reports r LEFT JOIN allowed_emails a ON a.email = r.user_email '
+      + `${filter} `
+      + "ORDER BY CASE r.status WHEN 'open' THEN 0 WHEN 'read' THEN 1 ELSE 2 END, r.created_at DESC LIMIT ?",
+  );
+  const boundList = status ? listStmt.bind(status, limit) : listStmt.bind(limit);
+  const countStmt = db.prepare('SELECT status, COUNT(*) AS count FROM issue_reports GROUP BY status');
+  const [listRes, countRes] = await db.batch([boundList, countStmt]);
+  const counts = { total: 0, open: 0, read: 0, resolved: 0 };
+  for (const row of countRes.results) {
+    if (Object.prototype.hasOwnProperty.call(counts, row.status)) {
+      counts[row.status] = Number(row.count) || 0;
+    }
+    counts.total += Number(row.count) || 0;
+  }
+  return { rows: listRes.results, counts };
+}
+
+/**
+ * 管理員更新問題回報狀態（open / read / resolved），寫入當下複驗工作人員權限。
+ */
+export async function updateIssueReportStatus(db, { id, status, actor, tokenHash, now }) {
+  const resolvedBy = status === 'resolved' ? actor.email : null;
+  return db
+    .prepare(
+      `UPDATE issue_reports SET status = ?, updated_at = ?, resolved_by = ? WHERE id = ? AND ${ADMIN_WRITE_AUTH} `
+        + 'RETURNING id, status, updated_at, resolved_by',
+    )
+    .bind(status, now, resolvedBy, id, tokenHash, now, actor.email, actor.role)
+    .first();
+}
+
+/**
+ * 檢查回報是否存在（供區分 404 與權限／狀態衝突）。
+ */
+export async function findIssueReport(db, id) {
+  return db.prepare('SELECT id, status FROM issue_reports WHERE id = ?').bind(id).first();
 }

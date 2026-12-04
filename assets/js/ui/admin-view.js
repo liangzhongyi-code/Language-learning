@@ -1,19 +1,35 @@
+import { decodeIssueCode } from '../core/issue-code.js';
+
 const MEMBERS_PATH = '/api/admin/members';
+const REPORTS_PATH = '/api/admin/reports';
 const ROLE_LABELS = new Map([
   ['owner', '擁有者'],
   ['admin', '管理員'],
   ['member', '成員'],
 ]);
+const REPORT_CATEGORY_LABELS = new Map([
+  ['question', '題目／翻譯錯誤'],
+  ['ui', '畫面或操作問題'],
+  ['bug', '功能異常'],
+  ['suggestion', '功能建議'],
+  ['other', '其他'],
+]);
+const REPORT_STATUS_LABELS = new Map([
+  ['open', '待處理'],
+  ['read', '已讀'],
+  ['resolved', '已解決'],
+]);
 const ERROR_MESSAGES = new Map([
   ['INVALID_EMAIL', '請輸入有效的 Email（最多 254 字）。'],
   ['INVALID_NICKNAME', '暱稱最多 40 字。'],
+  ['INVALID_STATUS', '回報狀態不合法。'],
   ['ALREADY_EXISTS', '已在名單中'],
   ['FORBIDDEN', '你沒有執行此操作的權限。'],
   ['OWNER_ONLY', '只有擁有者可以執行此操作。'],
   ['OWNER_PROTECTED', '擁有者的角色與名單資格受保護。'],
   ['ACCOUNT_CHANGED', '帳號已變更，請重新載入頁面。'],
-  ['NOT_FOUND', '找不到這位成員，請重新整理名單。'],
-  ['CONFLICT', '名單已變更，請重新整理後再試。'],
+  ['NOT_FOUND', '找不到指定項目，請重新整理後再試。'],
+  ['CONFLICT', '資料已變更，請重新整理後再試。'],
 ]);
 const DATE_FORMAT = new Intl.DateTimeFormat('zh-TW', {
   year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
@@ -56,6 +72,8 @@ function createAdminApi() {
     addMember: (data) => request(MEMBERS_PATH, { method: 'POST', data }),
     updateMember: (email, data) => request(MEMBERS_PATH + '/' + encodeURIComponent(email), { method: 'PATCH', data }),
     removeMember: (email) => request(MEMBERS_PATH + '/' + encodeURIComponent(email), { method: 'DELETE' }),
+    listReports: (status) => request(REPORTS_PATH + (status && status !== 'all' ? '?status=' + encodeURIComponent(status) : '')),
+    updateReport: (id, data) => request(REPORTS_PATH + '/' + encodeURIComponent(id), { method: 'PATCH', data }),
   };
 }
 
@@ -296,6 +314,223 @@ export async function initAdminPage({
     }
   }
 
-  mount.append(panel);
+  const hasReports = typeof api.listReports === 'function';
+  if (!hasReports) {
+    mount.append(panel);
+    await refresh();
+    return;
+  }
+
+  let activeTab = 'members';
+  let reportFilter = 'all';
+  let reportBusy = false;
+
+  const tabsBar = element('div');
+  tabsBar.className = 'admin-tabs';
+  tabsBar.setAttribute('role', 'tablist');
+
+  const membersTab = element('button', '成員管理');
+  membersTab.type = 'button';
+  membersTab.className = 'chip';
+  membersTab.setAttribute('role', 'tab');
+  membersTab.setAttribute('aria-selected', 'true');
+
+  const reportsTab = element('button', '問題回報');
+  reportsTab.type = 'button';
+  reportsTab.className = 'chip';
+  reportsTab.setAttribute('role', 'tab');
+  reportsTab.setAttribute('aria-selected', 'false');
+
+  tabsBar.append(membersTab, reportsTab);
+
+  const reportsPanel = element('fieldset');
+  reportsPanel.className = 'admin-panel';
+  reportsPanel.append(element('legend', '問題回報收件箱'));
+
+  const filterBar = element('div');
+  filterBar.className = 'admin-report-toolbar';
+  const filterChips = element('div');
+  filterChips.className = 'chips';
+  const filterButtons = new Map();
+  for (const [key, label] of [['all', '全部'], ['open', '待處理'], ['read', '已讀'], ['resolved', '已解決']]) {
+    const chip = element('button', label);
+    chip.type = 'button';
+    chip.className = 'chip';
+    chip.setAttribute('aria-pressed', key === reportFilter ? 'true' : 'false');
+    chip.addEventListener('click', () => {
+      reportFilter = key;
+      for (const [k, btn] of filterButtons) btn.setAttribute('aria-pressed', k === reportFilter ? 'true' : 'false');
+      void refreshReports();
+    });
+    filterButtons.set(key, chip);
+    filterChips.append(chip);
+  }
+  const reloadReportsBtn = button('重新整理回報', () => void refreshReports());
+  filterBar.append(filterChips, reloadReportsBtn);
+
+  const reportList = element('div');
+  reportList.className = 'admin-report-list';
+  reportsPanel.append(filterBar, reportList);
+
+  function updateReportCounts(counts = {}) {
+    const labelMap = {
+      all: `全部（${counts.total ?? 0}）`,
+      open: `待處理（${counts.open ?? 0}）`,
+      read: `已讀（${counts.read ?? 0}）`,
+      resolved: `已解決（${counts.resolved ?? 0}）`,
+    };
+    for (const [key, btn] of filterButtons) btn.textContent = labelMap[key];
+    reportsTab.textContent = counts.open ? `問題回報（${counts.open}）` : '問題回報';
+  }
+
+  function renderDecodedCode(code) {
+    const details = element('details');
+    details.className = 'admin-report-code';
+    details.append(element('summary', '附帶題目回報代碼'));
+    try {
+      const parsed = decodeIssueCode(code);
+      const q = parsed.question || {};
+      const lines = [
+        `語言／題源：${parsed.lang ?? '—'} / ${parsed.source ?? '—'}`,
+        `題目 ID：${q.sourceId ?? '—'}${q.passageId ? `（短文 ${q.passageId}）` : ''}`,
+        q.prompt ? `題面：${q.prompt}` : '',
+        q.correct ? `正解：${Array.isArray(q.correct) ? q.correct.join(' / ') : q.correct}` : '',
+        q.chosen ? `作答：${Array.isArray(q.chosen) ? q.chosen.join(' / ') : q.chosen}` : '',
+        parsed.description ? `代碼附註：${parsed.description}` : '',
+      ].filter(Boolean);
+      const pre = element('pre', lines.join('\n'));
+      pre.className = 'admin-report-pre';
+      details.append(pre);
+    } catch {
+      const raw = element('p', code);
+      raw.className = 'admin-report-raw';
+      details.append(raw);
+    }
+    return details;
+  }
+
+  function renderReportItem(report) {
+    const card = element('article');
+    card.className = 'report-item admin-report-card';
+
+    const top = element('div');
+    top.className = 'report-item-top';
+    const badge = element('span', REPORT_STATUS_LABELS.get(report.status) ?? report.status);
+    badge.className = `report-status is-${report.status}`;
+    const cat = element('span', REPORT_CATEGORY_LABELS.get(report.category) ?? report.category);
+    cat.className = 'report-cat';
+    const who = element('span', report.userNickname ? `${report.userNickname}（${report.userEmail}）` : report.userEmail);
+    who.className = 'report-who';
+    const timeWrap = element('span');
+    timeWrap.className = 'report-time';
+    appendTime(timeWrap, report.createdAt);
+    top.append(badge, cat, who, timeWrap);
+
+    const title = element('h3', report.summary);
+    title.className = 'report-item-title';
+    const detail = element('p', report.detail);
+    detail.className = 'report-item-detail';
+
+    card.append(top, title, detail);
+    if (report.pagePath) {
+      const meta = element('p', `發生頁面：${report.pagePath}`);
+      meta.className = 'report-item-meta';
+      card.append(meta);
+    }
+    if (report.issueCode) {
+      card.append(renderDecodedCode(report.issueCode));
+    }
+
+    const actions = element('div');
+    actions.className = 'admin-report-actions';
+    if (report.status === 'open') {
+      actions.append(
+        button('標為已讀', () => void mutateReport(report.id, 'read')),
+        button('標為已解決', () => void mutateReport(report.id, 'resolved')),
+      );
+    } else if (report.status === 'read') {
+      actions.append(
+        button('標為已解決', () => void mutateReport(report.id, 'resolved')),
+        button('改回待處理', () => void mutateReport(report.id, 'open')),
+      );
+    } else {
+      actions.append(button('重新開啟', () => void mutateReport(report.id, 'open')));
+      if (report.resolvedBy) {
+        const by = element('span', `處理者：${report.resolvedBy}`);
+        by.className = 'report-item-meta';
+        actions.append(by);
+      }
+    }
+    card.append(actions);
+    return card;
+  }
+
+  async function refreshReports() {
+    if (reportBusy) return;
+    reportBusy = true;
+    reportsPanel.disabled = true;
+    showStatus('正在載入問題回報…');
+    try {
+      const { reports, counts } = await api.listReports(reportFilter);
+      updateReportCounts(counts);
+      if (!reports.length) {
+        const empty = element('p', '目前沒有符合條件的問題回報。');
+        empty.className = 'setting-note';
+        reportList.replaceChildren(empty);
+      } else {
+        reportList.replaceChildren(...reports.map(renderReportItem));
+      }
+      showStatus('');
+    } catch (error) {
+      reportList.replaceChildren();
+      handleError(error, '無法載入問題回報，請重新整理後再試。');
+    } finally {
+      reportBusy = false;
+      reportsPanel.disabled = false;
+    }
+  }
+
+  async function mutateReport(id, nextStatus) {
+    if (reportBusy) return;
+    reportBusy = true;
+    reportsPanel.disabled = true;
+    showStatus('正在更新狀態…');
+    try {
+      await api.updateReport(id, { status: nextStatus });
+    } catch (error) {
+      handleError(error, '無法更新回報狀態，請重新整理後再試。');
+      reportBusy = false;
+      reportsPanel.disabled = false;
+      return;
+    }
+    reportBusy = false;
+    reportsPanel.disabled = false;
+    await refreshReports();
+    if (!status.textContent) showStatus('已更新回報狀態。');
+  }
+
+  const slot = element('div');
+  function showTab(tab) {
+    activeTab = tab;
+    membersTab.setAttribute('aria-selected', String(tab === 'members'));
+    reportsTab.setAttribute('aria-selected', String(tab === 'reports'));
+    membersTab.setAttribute('aria-pressed', String(tab === 'members'));
+    reportsTab.setAttribute('aria-pressed', String(tab === 'reports'));
+    if (tab === 'members') {
+      slot.replaceChildren(panel);
+      void refresh();
+    } else {
+      slot.replaceChildren(reportsPanel);
+      void refreshReports();
+    }
+  }
+
+  membersTab.addEventListener('click', () => { if (activeTab !== 'members') showTab('members'); });
+  reportsTab.addEventListener('click', () => { if (activeTab !== 'reports') showTab('reports'); });
+
+  mount.append(tabsBar, slot);
+  membersTab.setAttribute('aria-pressed', 'true');
+  reportsTab.setAttribute('aria-pressed', 'false');
+  slot.replaceChildren(panel);
   await refresh();
 }

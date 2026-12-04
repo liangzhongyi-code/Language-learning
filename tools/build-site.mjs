@@ -18,6 +18,7 @@ export const SITE_ENTRIES = [
   { path: 'help.html', required: true },
   { path: 'privacy.html', required: false },
   { path: 'admin.html', required: false },
+  { path: 'report.html', required: false },
   { path: 'en', required: true },
   { path: 'ja', required: true },
   { path: 'assets', required: true },

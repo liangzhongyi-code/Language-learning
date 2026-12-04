@@ -8,6 +8,12 @@ import { handleStart, handleCallback, handleLogout } from './auth.js';
 import { handleDeleteAccount, handleMeta, handleDownload, handleUpload } from './snapshot.js';
 import { checkOrigin, handleMe } from './access.js';
 import { handleListMembers, handleAddMember, handleUpdateMember, handleRemoveMember } from './admin.js';
+import {
+  handleCreateReport,
+  handleListMyReports,
+  handleAdminListReports,
+  handleAdminUpdateReport,
+} from './reports.js';
 
 /**
  * 路由表：key 為「方法 路徑」，value 為 (request, env, ctx, url, params) => Response。
@@ -23,16 +29,21 @@ const routes = new Map([
   ['PUT /api/snapshot', handleUpload],
   ['GET /api/admin/members', handleListMembers],
   ['POST /api/admin/members', handleAddMember],
+  ['POST /api/reports', handleCreateReport],
+  ['GET /api/reports/mine', handleListMyReports],
+  ['GET /api/admin/reports', handleAdminListReports],
 ]);
 
 /**
  * 帶參數的路由：pattern 的具名群組會成為 params（尚未解碼，由 handler 自行處理）。
  */
 const MEMBER_PATH = new RegExp('^/api/admin/members/(?<email>[^/]+)$');
+const REPORT_PATH = new RegExp('^/api/admin/reports/(?<id>[^/]+)$');
 
 const paramRoutes = [
   { method: 'PATCH', pattern: MEMBER_PATH, handler: handleUpdateMember },
   { method: 'DELETE', pattern: MEMBER_PATH, handler: handleRemoveMember },
+  { method: 'PATCH', pattern: REPORT_PATH, handler: handleAdminUpdateReport },
 ];
 
 /**

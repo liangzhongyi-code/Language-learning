@@ -126,9 +126,11 @@ export async function mountCloudView(host, { root = './', api = createCloudApi()
   panel.append(email, status, note, choices, controls);
   const privacy = make('a', '隱私權說明', 'btn ghost sm');
   privacy.href = root + 'privacy.html';
-  controls.append(privacy);
+  const report = make('a', '問題回報', 'btn ghost sm');
+  report.href = root + 'report.html';
+  controls.append(privacy, report);
   if (account.role === 'owner' || account.role === 'admin') {
-    const admin = make('a', '成員管理', 'btn ghost sm');
+    const admin = make('a', '管理後台', 'btn ghost sm');
     admin.href = root + 'admin.html';
     controls.append(admin);
   }

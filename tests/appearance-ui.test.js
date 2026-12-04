@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import { PALETTES, BACKGROUNDS, STYLES, normalizeAppearance } from '../assets/js/core/appearance.js';
+import { FREQUENCY_PRESETS, normalizeQuizFrequency, frequencySummary } from '../assets/js/core/quiz-frequency.js';
 
 /**
  * 執行真實 prefs 與外觀模組，僅用小型 DOM／儲存替身測跨模組事件。
@@ -28,7 +29,7 @@ function harness(initial = {}, fail = false, navEntry = null, { mode = 'off', an
   const panel = {
     open: false,
     prepend() {},
-    querySelectorAll: () => controls,
+    querySelectorAll: (selector) => selector === '[data-appearance]' ? controls : [],
     querySelector: (selector) => selector === '.appearance-panel' ? content : selector === '[data-appearance-status]' ? status : selector === '[data-system-effects]' ? systemNote : { addEventListener() {}, focus() {} },
     addEventListener(type, callback) { panelListeners.set(type, callback); },
   };
@@ -58,8 +59,8 @@ function harness(initial = {}, fail = false, navEntry = null, { mode = 'off', an
   /* 搬家提示另有瀏覽器套件 cloud-gate；這裡只記錄導覽列有沒有用正確的位置與相對前綴呼叫它 */
   const banners = [];
   const renderLegacyBanner = (anchor, base) => { banners.push({ anchor, base }); return null; };
-  const api = vm.runInNewContext(code + '\n({setAppearance, bindAppearance, renderNav, renderRootNav, canonicalCloudHref});',
-    { window, document, Event, PALETTES, BACKGROUNDS, STYLES, normalizeAppearance, renderLegacyBanner, cloudMode: () => mode, CLOUD_CONFIG: {} },
+  const api = vm.runInNewContext(code + '\n({setAppearance, setQuizFrequency, bindAppearance, renderNav, renderRootNav, canonicalCloudHref});',
+    { window, document, Event, PALETTES, BACKGROUNDS, STYLES, normalizeAppearance, FREQUENCY_PRESETS, normalizeQuizFrequency, frequencySummary, renderLegacyBanner, cloudMode: () => mode, CLOUD_CONFIG: {} },
     { importModuleDynamically: async () => ({ mountCloudView() {} }) });
   if (navEntry) api[navEntry]();
   else api.bindAppearance();
@@ -204,4 +205,29 @@ test('cloud 站導覽列與頁內連結移除 .html 避免 307；非 cloud 站�
   const localNav = harness({}, false, 'renderNav', { mode: 'off' });
   assert.match(localNav.document.body.html, /href="\.\/kanji\.html"/);
   assert.match(localNav.document.body.html, /href="\.\.\/index\.html"/);
+});
+
+test('設定面板可調整自由測驗出題頻率預設模式與進階倍率並保存到 prefs', () => {
+  const h = harness({}, false, 'renderNav');
+  assert.match(h.document.body.html, /data-freq-preset/);
+  assert.match(h.document.body.html, /data-freq-range="weak"/);
+  assert.match(h.document.body.html, /data-freq-range="mastered"/);
+
+  h.setQuizFrequency({ quizFreqPreset: 'weak' });
+  let saved = JSON.parse(h.values.get(h.key));
+  assert.equal(saved.quizFreqPreset, 'weak');
+  assert.equal(saved.quizWeakWeight, '4.5');
+  assert.equal(saved.quizMasteredWeight, '0.3');
+
+  h.setQuizFrequency({ quizWeakWeight: '3.5' });
+  saved = JSON.parse(h.values.get(h.key));
+  assert.equal(saved.quizFreqPreset, 'custom');
+  assert.equal(saved.quizWeakWeight, '3.5');
+  assert.equal(saved.quizMasteredWeight, '0.3');
+
+  h.setQuizFrequency({ quizFreqPreset: 'random' });
+  saved = JSON.parse(h.values.get(h.key));
+  assert.equal(saved.quizFreqPreset, 'random');
+  assert.equal(saved.quizWeakWeight, '1');
+  assert.equal(saved.quizMasteredWeight, '1');
 });

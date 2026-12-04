@@ -58,7 +58,7 @@ test('所有網站頁面都存在', () => {
   const study = ['daily', 'practice', 'library', 'history'];
   const expected = [
     'index.html',
-    'help.html', 'privacy.html', 'admin.html',
+    'help.html', 'privacy.html', 'admin.html', 'report.html',
     'en/index.html', 'en/alphabet.html', 'en/vocabulary.html', 'en/grammar.html', 'en/quiz.html',
     /* guide 只有日文有——英文對中文使用者沒有「三套文字混著寫」這種要先解釋的門檻 */
     'ja/index.html', 'ja/guide.html', 'ja/kana.html', 'ja/kanji.html', 'ja/vocabulary.html', 'ja/grammar.html', 'ja/reading.html', 'ja/quiz.html',

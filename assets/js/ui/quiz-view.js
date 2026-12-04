@@ -20,6 +20,12 @@ import {
 } from '../core/quiz-engine.js';
 import { summarize } from '../core/stats.js';
 import { emptyProgress, weakest, dueIds } from '../core/progress.js';
+import {
+  FREQUENCY_PRESETS,
+  normalizeQuizFrequency,
+  buildItemWeights,
+  frequencySummary,
+} from '../core/quiz-frequency.js';
 import { sessionCount, countChip, scopeState, scopeTotals, strandedReason } from '../core/quiz-setup.js';
 import { issueReportOf, encodeIssueCode } from '../core/issue-code.js';
 import { levelLabel, levelsOf } from '../data/shared/levels.js';
@@ -30,7 +36,7 @@ import { KANJI_SCOPES, KANJI_SCOPE_KEYS, kanjiFilter } from '../core/kanji-quiz.
 import { GRAMMAR_BLANK } from '../core/grammar-quiz.js';
 import { KANA_SECTIONS, kanaGridHtml } from './kana-chart.js';
 import { applySpeechFallback, bindSpeakButtons, SPEAK_ICON } from './speech.js';
-import { loadPrefs, setPref } from './prefs.js';
+import { loadPrefs, setPref, savePrefs, PREFS_IMPORTED_EVENT, PREFS_CHANGED_EVENT } from './prefs.js';
 import { awaitLearningStore } from './storage-gate.js';
 import { newOperationId, storageMessage } from './platform/learning-store.js';
 import { createQuizService } from './platform/quiz-service.js';
@@ -270,6 +276,34 @@ export function initQuizPage({ lang, words = [], sentences = [], scenes = [], re
     /* 漢字：範圍（全部／寫法和繁體不同的）與方向。範圍可由網址的 scope 帶入，供漢字頁的按鈕使用 */
     kanjiScope: KANJI_SCOPE_KEYS.includes(params.get('scope')) ? params.get('scope') : 'all',
     kanjiDirection: 'target2zh',
+    /* 進階頻率微調區塊在重繪時保持原本展開狀態 */
+    freqAdvancedOpen: false,
+  };
+  let internalPrefWrite = false;
+  const currentFrequency = () => normalizeQuizFrequency(loadPrefs());
+  const saveFrequency = (patch) => {
+    const prev = currentFrequency();
+    const next = normalizeQuizFrequency(
+      Object.prototype.hasOwnProperty.call(patch, 'quizFreqPreset')
+        ? { quizFreqPreset: patch.quizFreqPreset }
+        : {
+          quizFreqPreset: 'custom',
+          quizWeakWeight: patch.quizWeakWeight ?? prev.quizWeakWeight,
+          quizMasteredWeight: patch.quizMasteredWeight ?? prev.quizMasteredWeight,
+        },
+    );
+    internalPrefWrite = true;
+    try {
+      savePrefs({
+        ...loadPrefs(),
+        quizFreqPreset: next.quizFreqPreset,
+        quizWeakWeight: next.quizWeakWeight,
+        quizMasteredWeight: next.quizMasteredWeight,
+      });
+    } finally {
+      internalPrefWrite = false;
+    }
+    return next;
   };
   const isComboKanji = () => config.kanaKind === 'combo' && config.kanaDirection === 'kanji';
 
@@ -888,6 +922,34 @@ export function initQuizPage({ lang, words = [], sentences = [], scenes = [], re
         }
 
         <div class="setting">
+          <label>出題頻率</label>
+          <div class="chips">${chips(
+            'quizFreqPreset',
+            FREQUENCY_PRESETS.map((p) => [p.value, p.label]),
+            currentFrequency().quizFreqPreset
+          )}${currentFrequency().quizFreqPreset === 'custom' ? '<span class="chip is-custom-badge" aria-current="true">自訂倍率</span>' : ''}</div>
+          <p class="setting-note">${esc(
+            (FREQUENCY_PRESETS.find((p) => p.value === currentFrequency().quizFreqPreset)?.note || '使用自訂出題倍率。')
+              + (currentFrequency().quizFreqPreset === 'random' ? '' : `（${frequencySummary(currentFrequency())}）`)
+          )}</p>
+          <details class="freq-advanced" data-freq-advanced ${config.freqAdvancedOpen ? 'open' : ''}>
+            <summary>進階倍率微調</summary>
+            <div class="freq-advanced-body">
+              <label class="freq-range-row">
+                <span>易錯題加權（1×～5×）</span>
+                <input type="range" min="1" max="5" step="0.5" value="${esc(currentFrequency().quizWeakWeight)}" data-quiz-freq-range="weak">
+                <output data-quiz-freq-out="weak">${esc(currentFrequency().quizWeakWeight)}×</output>
+              </label>
+              <label class="freq-range-row">
+                <span>已答對題降權（0.1×～1×）</span>
+                <input type="range" min="0.1" max="1" step="0.1" value="${esc(currentFrequency().quizMasteredWeight)}" data-quiz-freq-range="mastered">
+                <output data-quiz-freq-out="mastered">${esc(currentFrequency().quizMasteredWeight)}×</output>
+              </label>
+            </div>
+          </details>
+        </div>
+
+        <div class="setting">
           <label>題數</label>
           <div class="chips">${chips('count', [
             [10, '10 題'],
@@ -916,6 +978,8 @@ export function initQuizPage({ lang, words = [], sentences = [], scenes = [], re
         } else if (set === 'kanjiMode') {
           config.kanjiMode = value;
           setPref('kanjiMode', value);
+        } else if (set === 'quizFreqPreset') {
+          saveFrequency({ quizFreqPreset: value });
         } else {
           config[set] = value;
           /* 單一假名沒有「看漢字選讀音」，切回去時方向退回預設 */
@@ -974,6 +1038,20 @@ export function initQuizPage({ lang, words = [], sentences = [], scenes = [], re
       });
     });
 
+    const freqDetails = mount.querySelector('[data-freq-advanced]');
+    freqDetails?.addEventListener('toggle', () => { config.freqAdvancedOpen = freqDetails.open; });
+    mount.querySelectorAll('[data-quiz-freq-range]').forEach((slider) => {
+      const kind = slider.dataset.quizFreqRange;
+      const out = mount.querySelector(`[data-quiz-freq-out="${kind}"]`);
+      slider.addEventListener('input', () => {
+        if (out) out.textContent = `${slider.value}×`;
+      });
+      slider.addEventListener('change', () => {
+        saveFrequency(kind === 'weak' ? { quizWeakWeight: slider.value } : { quizMasteredWeight: slider.value });
+        renderSetup();
+      });
+    });
+
     mount.querySelector('[data-start]').addEventListener('click', start);
     mount.querySelector('[data-source-retry]')?.addEventListener('click', () => {
       if (typeof onDataRetry === 'function') onDataRetry(config.source);
@@ -1005,6 +1083,7 @@ export function initQuizPage({ lang, words = [], sentences = [], scenes = [], re
           .filter((item) => !scopeSet || scopeSet.has(item.id)).map((item) => item.id);
       }
       const count = countWithin(limit);
+      const weights = buildItemWeights(progressCache, currentFrequency());
       session = buildSession({
         lang,
         words,
@@ -1031,6 +1110,7 @@ export function initQuizPage({ lang, words = [], sentences = [], scenes = [], re
         kanjiMode: config.kanjiMode,
         level: null,
         onlyIds,
+        weights,
         count,
       });
       session.level = selectedLevel === 'all' ? null : Number(selectedLevel);
@@ -2097,6 +2177,13 @@ export function initQuizPage({ lang, words = [], sentences = [], scenes = [], re
    */
   applySpeechFallback(lang, noticeHost);
   bindSpeakButtons(mount, lang);
+
+  const syncExternalPrefs = () => {
+    if (internalPrefWrite || phase !== 'setup') return;
+    renderSetup();
+  };
+  window.addEventListener(PREFS_CHANGED_EVENT, syncExternalPrefs);
+  window.addEventListener(PREFS_IMPORTED_EVENT, syncExternalPrefs);
 
   /**
    * 學習紀錄就緒後才畫設定畫面：範圍膠囊要用到逐題紀錄，未就緒時不能畫出假的 0。

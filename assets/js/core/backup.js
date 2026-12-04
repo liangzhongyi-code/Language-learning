@@ -12,6 +12,7 @@
 import { validatePlainJson, validateStats, validateProgress } from './learning-schema.js';
 import { BACKUP_JSON_MAX_BYTES } from './backup-limits.js';
 import { PALETTES, BACKGROUNDS, STYLES } from './appearance.js';
+import { FREQUENCY_PRESET_VALUES, WEAK_WEIGHT_STEPS, MASTERED_WEIGHT_STEPS } from './quiz-frequency.js';
 
 /**
  * 檔案的識別字串。
@@ -42,6 +43,9 @@ const prefModes = {
   kanaMode: ['hiragana', 'katakana', 'both'],
   readingAskIn: ['zh', 'target'],
   kanjiMode: ['show', 'ruby', 'kana'],
+  quizFreqPreset: FREQUENCY_PRESET_VALUES,
+  quizWeakWeight: WEAK_WEIGHT_STEPS,
+  quizMasteredWeight: MASTERED_WEIGHT_STEPS,
 };
 
 function validPrefs(value) {
