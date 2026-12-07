@@ -67,17 +67,22 @@ function harness(initial = {}, fail = false, navEntry = null, { mode = 'off', an
   return { ...api, banners, docListeners, values, key, window, document, controls, status, systemNote, media, panel, content, change: (input) => panelListeners.get('change')({ target: input }), toggle: () => panelListeners.get('toggle')(), allowStorage() { blocked = false; } };
 }
 
-test('根頁與語言內頁只有外觀入口，且可直接切換並保存深淺模式', () => {
+test('根頁與語言內頁只有外觀入口，且可直接切換並保存深淺模式與測試中風格', () => {
   for (const navEntry of ['renderNav', 'renderRootNav']) {
     const h = harness({}, false, navEntry);
     assert.equal((h.document.body.html.match(/data-appearance-panel/g) || []).length, 1);
     assert.doesNotMatch(h.document.body.html, /data-theme-toggle/);
+    assert.match(h.document.body.html, /value="notebook"[\s\S]*日系筆記<span class="appearance-tag">測試中<\/span>/);
+    assert.equal(h.document.documentElement.dataset.style, 'modern');
     for (const theme of ['light', 'dark']) {
       h.change(h.controls.find((c) => c.dataset.appearance === 'theme' && c.value === theme));
       assert.equal(h.document.documentElement.dataset.theme, theme);
       assert.equal(JSON.parse(h.values.get(h.key)).theme, theme);
       assert.equal(h.controls.find((c) => c.value === theme).checked, true);
     }
+    h.change(h.controls.find((c) => c.dataset.appearance === 'style' && c.value === 'notebook'));
+    assert.equal(h.document.documentElement.dataset.style, 'notebook');
+    assert.equal(JSON.parse(h.values.get(h.key)).style, 'notebook');
   }
 });
 

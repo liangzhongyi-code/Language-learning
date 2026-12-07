@@ -38,9 +38,11 @@ test('主題啟動腳本對深色、壞資料與停用儲存都安全退回深�
   assert.equal(boot(null, true).theme, 'dark');
 });
 
-test('外觀啟動腳本與模組正規化在全部 288 種組合一致', () => {
+test('外觀啟動腳本與模組正規化在全部 384 種組合一致，且預設仍為現代俐落', () => {
   assert.equal(PALETTES.length, 8);
-  assert.equal(STYLES.length, 3);
+  assert.equal(STYLES.length, 4);
+  assert.equal(STYLES[0].value, 'modern');
+  assert.equal(STYLES.find((s) => s.value === 'notebook')?.badge, '測試中');
   for (const theme of ['dark', 'light']) for (const { value: palette } of PALETTES) {
     for (const { value: background } of BACKGROUNDS) for (const { value: style } of STYLES) {
       for (const reducedEffects of [false, true]) {
@@ -61,7 +63,7 @@ test('外觀拒絕未知值與假布林，舊備份缺欄位仍可用', () => {
 });
 
 test('外觀偏好隨原有備份往返且不吃掉學習偏好', () => {
-  const prefs = { theme: 'light', palette: 'forest', background: 'dust', style: 'editorial', reducedEffects: true, kanjiMode: 'kana', grammarLines: false };
+  const prefs = { theme: 'light', palette: 'forest', background: 'dust', style: 'notebook', reducedEffects: true, kanjiMode: 'kana', grammarLines: false };
   const parsed = parseBackup(JSON.stringify(exportPayload({ prefs }, 123)));
   assert.equal(parsed.ok, true);
   assert.deepEqual(parsed.data.prefs, prefs);

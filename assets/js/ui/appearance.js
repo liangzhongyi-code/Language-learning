@@ -104,8 +104,8 @@ export function appearanceHtml() {
       <fieldset><legend>主題風格（8 款）</legend><div class="appearance-grid">
         ${PALETTES.map((p) => `<label class="appearance-choice"><input type="radio" name="appearance-palette" data-appearance="palette" value="${p.value}"><span class="appearance-preview palette-${p.value}" aria-hidden="true"></span><span class="appearance-title">${p.label}</span><small>${p.note}</small></label>`).join('')}
       </div></fieldset>
-      <fieldset><legend>介面質感（3 款）</legend><div class="appearance-grid backgrounds">
-        ${STYLES.map((s) => `<label class="appearance-choice"><input type="radio" name="appearance-style" data-appearance="style" value="${s.value}"><span class="appearance-preview preview-style-${s.value}" aria-hidden="true"></span><span class="appearance-title">${s.label}</span><small>${s.note}</small></label>`).join('')}
+      <fieldset><legend>介面質感（4 款）</legend><div class="appearance-grid">
+        ${STYLES.map((s) => `<label class="appearance-choice"><input type="radio" name="appearance-style" data-appearance="style" value="${s.value}"><span class="appearance-preview preview-style-${s.value}" aria-hidden="true"></span><span class="appearance-title">${s.label}${s.badge ? `<span class="appearance-tag">${s.badge}</span>` : ''}</span><small>${s.note}</small></label>`).join('')}
       </div></fieldset>
       <fieldset><legend>背景氛圍</legend><div class="appearance-grid backgrounds">
         ${BACKGROUNDS.map((b) => `<label class="appearance-choice"><input type="radio" name="appearance-background" data-appearance="background" value="${b.value}"><span class="appearance-preview preview-${b.value}" aria-hidden="true"></span><span class="appearance-title">${b.label}</span><small>${b.note}</small></label>`).join('')}

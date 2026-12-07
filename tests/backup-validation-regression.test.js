@@ -55,6 +55,7 @@ test('舊備份：偏好只接受目前可操作的合法模式與布林，不�
   const prefs = { theme: 'light', palette: 'forest', background: 'dust', style: 'editorial', reducedEffects: true,
     grammarLines: false, kanaMode: 'both', readingAskIn: 'target', kanjiMode: 'ruby', keyboardSeen: false, hideKanji: true };
   assert.deepEqual(parse({ prefs }).data.prefs, prefs);
+  assert.equal(parse({ prefs: { style: 'notebook' } }).data.prefs.style, 'notebook');
   for (const bad of [{ theme: 'neon' }, { palette: 'unknown' }, { background: 'rain' }, { style: 'glass' },
     { kanaMode: 'romaji' }, { readingAskIn: 'ja' }, { kanjiMode: true }, { grammarLines: 'false' },
     { extra: 'setting' }, JSON.parse('{"__proto__":{"theme":"light"}}')]) {

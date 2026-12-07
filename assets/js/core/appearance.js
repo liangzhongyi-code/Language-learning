@@ -20,6 +20,7 @@ export const STYLES = [
   { value: 'modern', label: '現代俐落', note: '細線微影' },
   { value: 'soft', label: '溫潤圓角', note: '柔和立體' },
   { value: 'editorial', label: '極簡紙本', note: '襯線閱讀' },
+  { value: 'notebook', label: '日系筆記', note: '柔邊硬影', badge: '測試中' },
 ];
 
 export function normalizeAppearance(value) {
