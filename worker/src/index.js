@@ -14,6 +14,7 @@ import {
   handleAdminListReports,
   handleAdminUpdateReport,
 } from './reports.js';
+import { handleSpeechStatus, handleSpeechTranscribe } from './speech.js';
 
 /**
  * 路由表：key 為「方法 路徑」，value 為 (request, env, ctx, url, params) => Response。
@@ -32,6 +33,8 @@ const routes = new Map([
   ['POST /api/reports', handleCreateReport],
   ['GET /api/reports/mine', handleListMyReports],
   ['GET /api/admin/reports', handleAdminListReports],
+  ['GET /api/speech/status', handleSpeechStatus],
+  ['POST /api/speech/transcribe', handleSpeechTranscribe],
 ]);
 
 /**

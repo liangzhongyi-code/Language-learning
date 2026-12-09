@@ -126,6 +126,7 @@ export async function deleteSession(db, tokenHash) {
  */
 export async function deleteAccount(db, userId) {
   await db.batch([
+    db.prepare('DELETE FROM speech_usage WHERE user_id = ?').bind(userId),
     db.prepare('DELETE FROM issue_reports WHERE user_id = ?').bind(userId),
     db.prepare('DELETE FROM snapshot_chunks WHERE user_id = ?').bind(userId),
     db.prepare('DELETE FROM snapshots WHERE user_id = ?').bind(userId),
@@ -415,4 +416,36 @@ export async function updateIssueReportStatus(db, { id, status, actor, tokenHash
  */
 export async function findIssueReport(db, id) {
   return db.prepare('SELECT id, status FROM issue_reports WHERE id = ?').bind(id).first();
+}
+
+/**
+ * 在同一交易內核對 session 授權與每小時／每日額度後記錄一次語音辨識用量。
+ */
+export async function recordSpeechUsage(db, {
+  id, userId, tokenHash, mode, lang, byteSize, now, hourSince, daySince, hourLimit, dayLimit,
+}) {
+  const accessArgs = [mode, tokenHash, now, userId];
+  const hourSql = 'SELECT COUNT(*) AS count, MIN(created_at) AS oldest FROM speech_usage WHERE user_id = ? AND created_at > ?';
+  const daySql = 'SELECT COUNT(*) AS count, MIN(created_at) AS oldest FROM speech_usage WHERE user_id = ? AND created_at > ?';
+  const canWrite = `(${SNAPSHOT_ACCESS})`
+    + ' AND (SELECT COUNT(*) FROM speech_usage WHERE user_id = ? AND created_at > ?) < ?'
+    + ' AND (SELECT COUNT(*) FROM speech_usage WHERE user_id = ? AND created_at > ?) < ?';
+  const [accessRes, hourRes, dayRes, insertRes] = await db.batch([
+    db.prepare(SNAPSHOT_ACCESS).bind(...accessArgs),
+    db.prepare(hourSql).bind(userId, hourSince),
+    db.prepare(daySql).bind(userId, daySince),
+    db.prepare(
+      'INSERT INTO speech_usage(id, user_id, lang, byte_size, created_at) '
+        + `SELECT ?, ?, ?, ?, ? WHERE ${canWrite}`,
+    ).bind(
+      id, userId, lang, byteSize, now,
+      ...accessArgs, userId, hourSince, hourLimit, userId, daySince, dayLimit,
+    ),
+  ]);
+  return {
+    access: accessRes.results[0],
+    hour: hourRes.results[0],
+    day: dayRes.results[0],
+    written: (insertRes.meta?.changes ?? 0) === 1,
+  };
 }

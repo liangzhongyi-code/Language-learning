@@ -147,7 +147,7 @@ export function cancel() {
  *
  * 傳入 el 時，朗讀期間會在該元素上掛 is-speaking，方便做視覺回饋。
  */
-export function speak(text, lang, { el } = {}) {
+export function speak(text, lang, { el, rate } = {}) {
   if (!isSupported()) return;
   const content = String(text || '').trim();
   if (!content) return;
@@ -159,7 +159,10 @@ export function speak(text, lang, { el } = {}) {
   utterance.lang = LANG_TAGS[lang] || lang;
   const voice = voices.find((v) => (v.lang || '').toLowerCase().startsWith(lang.toLowerCase()));
   if (voice) utterance.voice = voice;
-  utterance.rate = lang === 'ja' ? 0.9 : 0.95;
+  const numericRate = Number(rate);
+  utterance.rate = Number.isFinite(numericRate) && numericRate > 0
+    ? Math.min(1.4, Math.max(0.5, numericRate))
+    : (lang === 'ja' ? 0.9 : 0.95);
 
   if (el) {
     el.classList.add('is-speaking');

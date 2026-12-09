@@ -21,6 +21,9 @@
       "migrations_dir": "worker/migrations"
     }
   ],
+  "ai": {
+    "binding": "AI"
+  },
   "vars": {
     "ACCESS_MODE": "allowlist",
     "GOOGLE_CLIENT_ID": "621300033629-bf4tcqujr8ip46djqtn17mr97c579pmg.apps.googleusercontent.com",

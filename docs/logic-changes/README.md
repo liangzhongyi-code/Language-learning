@@ -61,6 +61,7 @@
 | 2026-12-04 | [001 自由測驗出題頻率調整與已登入問題回報收件箱](2026-12-04-001-quiz-frequency-and-reports.md) | 功能／測驗抽題／後台收件箱 | 已發布 Workers（2026-12-04，Version 17f87241）；未合併 main |
 | 2026-12-07 | [001 新增「日系筆記（測試中）」全站介面風格](2026-12-07-001-notebook-style.md) | 畫面／外觀／介面質感 | 已發布 Workers（2026-12-07，Version 815e8801）；未合併 main |
 | 2026-12-09 | [001 新增 4 款雙強調色 Beta 主題](2026-12-09-001-dual-accent-beta-palettes.md) | 畫面／外觀／主題系統 | 已發布 Workers（2026-12-09，Version d3ac43bf）；未合併 main |
+| 2026-12-09 | [002 OK JLPT 模擬檢定流程、英日文口說關卡（含 Workers AI Whisper 備援）與松針薄荷主題](2026-12-09-002-jlpt-exam-speaking-mint.md) | 功能／外觀／平台 API | 已發布 Workers（2026-12-09，Version a804d01d）；未合併 main |
 
 每新增一筆就追加一列；修復或反轉舊邏輯，也要連回原紀錄。相同日期以三碼流水號區分，不重複使用檔名。
 

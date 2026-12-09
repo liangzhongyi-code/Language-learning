@@ -38,12 +38,13 @@ test('主題啟動腳本對深色、壞資料與停用儲存都安全退回深�
   assert.equal(boot(null, true).theme, 'dark');
 });
 
-test('外觀啟動腳本與模組正規化在全部 576 種組合一致，且預設仍為現代俐落', () => {
-  assert.equal(PALETTES.length, 12);
+test('外觀啟動腳本與模組正規化在全部 624 種組合一致，且預設仍為現代俐落', () => {
+  assert.equal(PALETTES.length, 13);
   for (const value of ['amber', 'terracotta', 'amethyst', 'pine']) {
     assert.equal(PALETTES.find((p) => p.value === value)?.badge, 'Beta', `${value} 必須標示 Beta`);
   }
-  assert.ok(PALETTES.slice(0, 8).every((p) => p.badge === undefined), '原 8 款不標示 Beta');
+  assert.ok(PALETTES.slice(0, 9).every((p) => p.badge === undefined), '非 Beta 9 款不標示 Beta');
+  assert.ok(PALETTES.some((p) => p.value === 'mint' && p.label === '松針薄荷'), '應包含松針薄荷主題');
   assert.equal(STYLES.length, 4);
   assert.equal(STYLES[0].value, 'modern');
   assert.equal(STYLES.find((s) => s.value === 'notebook')?.badge, '測試中');
