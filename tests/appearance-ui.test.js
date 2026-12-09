@@ -213,6 +213,14 @@ test('cloud 站導覽列與頁內連結移除 .html 避免 307；非 cloud 站�
 });
 
 test('設定面板可調整自由測驗出題頻率預設模式與進階倍率並保存到 prefs', () => {
+  const beta = harness({}, false, 'renderNav');
+  assert.match(beta.document.body.html, /主題風格（12 款）/);
+  for (const value of ['amber', 'terracotta', 'amethyst', 'pine']) {
+    assert.match(beta.document.body.html, new RegExp(`data-appearance="palette" value="${value}"`));
+    beta.setAppearance('palette', value);
+    assert.equal(JSON.parse(beta.values.get(beta.key)).palette, value);
+  }
+  assert.equal((beta.document.body.html.match(/<span class="appearance-tag">Beta<\/span>/g) || []).length, 4);
   const h = harness({}, false, 'renderNav');
   assert.match(h.document.body.html, /data-freq-preset/);
   assert.match(h.document.body.html, /data-freq-range="weak"/);

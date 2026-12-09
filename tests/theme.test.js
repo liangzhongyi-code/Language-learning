@@ -38,8 +38,12 @@ test('主題啟動腳本對深色、壞資料與停用儲存都安全退回深�
   assert.equal(boot(null, true).theme, 'dark');
 });
 
-test('外觀啟動腳本與模組正規化在全部 384 種組合一致，且預設仍為現代俐落', () => {
-  assert.equal(PALETTES.length, 8);
+test('外觀啟動腳本與模組正規化在全部 576 種組合一致，且預設仍為現代俐落', () => {
+  assert.equal(PALETTES.length, 12);
+  for (const value of ['amber', 'terracotta', 'amethyst', 'pine']) {
+    assert.equal(PALETTES.find((p) => p.value === value)?.badge, 'Beta', `${value} 必須標示 Beta`);
+  }
+  assert.ok(PALETTES.slice(0, 8).every((p) => p.badge === undefined), '原 8 款不標示 Beta');
   assert.equal(STYLES.length, 4);
   assert.equal(STYLES[0].value, 'modern');
   assert.equal(STYLES.find((s) => s.value === 'notebook')?.badge, '測試中');
@@ -67,4 +71,6 @@ test('外觀偏好隨原有備份往返且不吃掉學習偏好', () => {
   const parsed = parseBackup(JSON.stringify(exportPayload({ prefs }, 123)));
   assert.equal(parsed.ok, true);
   assert.deepEqual(parsed.data.prefs, prefs);
+  const beta = { ...prefs, palette: 'amber' };
+  assert.deepEqual(parseBackup(JSON.stringify(exportPayload({ prefs: beta }, 123))).data.prefs, beta);
 });

@@ -10,6 +10,10 @@ export const PALETTES = [
   { value: 'violet', label: '暮紫星雲', note: '俐落現代' },
   { value: 'sunset', label: '琥珀晚霞', note: '明快溫暖' },
   { value: 'mono', label: '極簡墨韻', note: '零干擾閱讀' },
+  { value: 'amber', label: '午夜琥珀', note: '深藍金雙色', badge: 'Beta' },
+  { value: 'terracotta', label: '暖炭陶橘', note: '陶橘青綠雙色', badge: 'Beta' },
+  { value: 'amethyst', label: '墨紫鈷藍', note: '紫藍現代雙色', badge: 'Beta' },
+  { value: 'pine', label: '森綠松石', note: '松石海洋雙色', badge: 'Beta' },
 ];
 export const BACKGROUNDS = [
   { value: 'plain', label: '純色', note: '專注閱讀' },

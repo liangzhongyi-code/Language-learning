@@ -83,6 +83,26 @@
   --preview-mono-bg: #101113;
   --preview-mono-surface: #212327;
   --preview-mono-accent: #d8dce4;
+  --preview-amber-bg: #0f1523;
+  --preview-amber-surface: #1f2b42;
+  --preview-amber-rail: #1a2234;
+  --preview-amber-brand: #f59e0b;
+  --preview-amber-accent: #95a4ff;
+  --preview-terracotta-bg: #151311;
+  --preview-terracotta-surface: #292521;
+  --preview-terracotta-rail: #262320;
+  --preview-terracotta-brand: #f07c56;
+  --preview-terracotta-accent: #5eead4;
+  --preview-amethyst-bg: #12111c;
+  --preview-amethyst-surface: #242236;
+  --preview-amethyst-rail: #1e1b2e;
+  --preview-amethyst-brand: #a78bfa;
+  --preview-amethyst-accent: #7ab8ff;
+  --preview-pine-bg: #0e1715;
+  --preview-pine-surface: #1d2e2a;
+  --preview-pine-rail: #182622;
+  --preview-pine-brand: #2dd4bf;
+  --preview-pine-accent: #78c4f5;
 
   --ok: #86d19e;
   --ok-soft: rgba(134, 209, 158, 0.14);
@@ -169,6 +189,26 @@
   --preview-mono-bg: #f4f4f5;
   --preview-mono-surface: #ffffff;
   --preview-mono-accent: #22262e;
+  --preview-amber-bg: #f6f7fb;
+  --preview-amber-surface: #ffffff;
+  --preview-amber-rail: #1a2234;
+  --preview-amber-brand: #f59e0b;
+  --preview-amber-accent: #4338ca;
+  --preview-terracotta-bg: #faf8f5;
+  --preview-terracotta-surface: #ffffff;
+  --preview-terracotta-rail: #262320;
+  --preview-terracotta-brand: #f07c56;
+  --preview-terracotta-accent: #0f6e66;
+  --preview-amethyst-bg: #f7f7fa;
+  --preview-amethyst-surface: #ffffff;
+  --preview-amethyst-rail: #1e1b2e;
+  --preview-amethyst-brand: #7c3aed;
+  --preview-amethyst-accent: #1d4ed8;
+  --preview-pine-bg: #f4f7f6;
+  --preview-pine-surface: #ffffff;
+  --preview-pine-rail: #182622;
+  --preview-pine-brand: #2dd4bf;
+  --preview-pine-accent: #035e8f;
 
   --ok: #106846;
   --ok-soft: rgba(16, 104, 70, 0.11);
@@ -306,6 +346,104 @@
   --glow-secondary: rgba(128, 136, 152, 0.10);
 }
 
+/* 4 款雙強調色 Beta 主題（深色）：中性底＋獨立品牌導覽色／操作按鈕色 */
+:root[data-palette='amber'] {
+  --bg: #0f1523;
+  --surface: #172033;
+  --surface-2: #1f2b42;
+  --surface-3: #283652;
+  --border: #2a3954;
+  --border-strong: #7688a8;
+  --text: #edf1f8;
+  --dim: #bcc8dc;
+  --mute: #9eadc4;
+  --accent: #95a4ff;
+  --accent-soft: rgba(149, 164, 255, 0.16);
+  --accent-ink: #0f1329;
+  --glow: rgba(245, 158, 11, 0.17);
+  --glow-secondary: rgba(129, 140, 248, 0.16);
+  --brand-rail: #1a2234;
+  --brand-rail-surface: #253047;
+  --brand-rail-border: #33425e;
+  --brand-rail-text: #f3f6fc;
+  --brand-rail-dim: #b8c5db;
+  --brand-accent: #f59e0b;
+  --brand-accent-ink: #111827;
+  --brand-soft: rgba(245, 158, 11, 0.18);
+}
+:root[data-palette='terracotta'] {
+  --bg: #151311;
+  --surface: #1f1c19;
+  --surface-2: #292521;
+  --surface-3: #342f2a;
+  --border: #3a342e;
+  --border-strong: #8c8277;
+  --text: #f3efe9;
+  --dim: #cbc3b8;
+  --mute: #aea599;
+  --accent: #5eead4;
+  --accent-soft: rgba(94, 234, 212, 0.14);
+  --accent-ink: #0b1c1a;
+  --glow: rgba(232, 111, 74, 0.18);
+  --glow-secondary: rgba(45, 212, 191, 0.14);
+  --brand-rail: #262320;
+  --brand-rail-surface: #34302c;
+  --brand-rail-border: #47413b;
+  --brand-rail-text: #f6f2ec;
+  --brand-rail-dim: #cfc7bc;
+  --brand-accent: #f07c56;
+  --brand-accent-ink: #1a120e;
+  --brand-soft: rgba(240, 124, 86, 0.18);
+}
+:root[data-palette='amethyst'] {
+  --bg: #12111c;
+  --surface: #1b1929;
+  --surface-2: #242236;
+  --surface-3: #2e2b45;
+  --border: #363252;
+  --border-strong: #817ca6;
+  --text: #f0eff9;
+  --dim: #c3c0dc;
+  --mute: #a6a2c4;
+  --accent: #7ab8ff;
+  --accent-soft: rgba(122, 184, 255, 0.15);
+  --accent-ink: #0b1426;
+  --glow: rgba(139, 92, 246, 0.20);
+  --glow-secondary: rgba(59, 130, 246, 0.15);
+  --brand-rail: #1e1b2e;
+  --brand-rail-surface: #2c2842;
+  --brand-rail-border: #3e385c;
+  --brand-rail-text: #f5f3ff;
+  --brand-rail-dim: #cbc6e6;
+  --brand-accent: #a78bfa;
+  --brand-accent-ink: #161029;
+  --brand-soft: rgba(167, 139, 250, 0.18);
+}
+:root[data-palette='pine'] {
+  --bg: #0e1715;
+  --surface: #15221f;
+  --surface-2: #1d2e2a;
+  --surface-3: #263b36;
+  --border: #2a423c;
+  --border-strong: #708d85;
+  --text: #eaf4f1;
+  --dim: #b7ccc6;
+  --mute: #9ab3ac;
+  --accent: #78c4f5;
+  --accent-soft: rgba(120, 196, 245, 0.15);
+  --accent-ink: #081520;
+  --glow: rgba(45, 212, 191, 0.18);
+  --glow-secondary: rgba(56, 189, 248, 0.14);
+  --brand-rail: #182622;
+  --brand-rail-surface: #233630;
+  --brand-rail-border: #314a42;
+  --brand-rail-text: #edf7f4;
+  --brand-rail-dim: #bfd4cd;
+  --brand-accent: #2dd4bf;
+  --brand-accent-ink: #0d211d;
+  --brand-soft: rgba(45, 212, 191, 0.18);
+}
+
 /* ── 7 款主題的淺色版本 ── */
 :root[data-theme='light'][data-palette='midnight'] {
   --bg: #eef5fc;
@@ -418,6 +556,162 @@
   --accent-ink: #ffffff;
   --glow: rgba(74, 84, 102, 0.09);
   --glow-secondary: rgba(112, 120, 136, 0.06);
+}
+
+/* 4 款雙強調色 Beta 主題（淺色）：深色導覽列＋中性淺灰白主畫布＋分離按鈕色 */
+:root[data-theme='light'][data-palette='amber'] {
+  --bg: #f6f7fb;
+  --surface: #ffffff;
+  --surface-2: #edf0f7;
+  --surface-3: #e3e7f2;
+  --border: #dde2ee;
+  --border-strong: #6b7280;
+  --text: #111827;
+  --dim: #374151;
+  --mute: #4b5563;
+  --accent: #4338ca;
+  --accent-soft: rgba(67, 56, 202, 0.10);
+  --accent-ink: #ffffff;
+  --glow: rgba(245, 158, 11, 0.12);
+  --glow-secondary: rgba(79, 70, 229, 0.08);
+  --brand-rail: #1a2234;
+  --brand-rail-surface: #253047;
+  --brand-rail-border: #33425e;
+  --brand-rail-text: #f8fafc;
+  --brand-rail-dim: #cbd5e1;
+  --brand-accent: #f59e0b;
+  --brand-accent-ink: #111827;
+  --brand-soft: rgba(245, 158, 11, 0.18);
+}
+:root[data-theme='light'][data-palette='terracotta'] {
+  --bg: #faf8f5;
+  --surface: #ffffff;
+  --surface-2: #f1ede6;
+  --surface-3: #e7e1d7;
+  --border: #e0d9ce;
+  --border-strong: #70675c;
+  --text: #1f1b18;
+  --dim: #4c453e;
+  --mute: #5f574e;
+  --accent: #0f6e66;
+  --accent-soft: rgba(15, 110, 102, 0.10);
+  --accent-ink: #ffffff;
+  --glow: rgba(232, 111, 74, 0.12);
+  --glow-secondary: rgba(15, 118, 110, 0.08);
+  --brand-rail: #262320;
+  --brand-rail-surface: #34302c;
+  --brand-rail-border: #47413b;
+  --brand-rail-text: #f8f5f0;
+  --brand-rail-dim: #d6cec4;
+  --brand-accent: #f07c56;
+  --brand-accent-ink: #1a120e;
+  --brand-soft: rgba(240, 124, 86, 0.18);
+}
+:root[data-theme='light'][data-palette='amethyst'] {
+  --bg: #f7f7fa;
+  --surface: #ffffff;
+  --surface-2: #eeeef5;
+  --surface-3: #e4e4ef;
+  --border: #dcdce9;
+  --border-strong: #6d6d82;
+  --text: #181826;
+  --dim: #44445a;
+  --mute: #575770;
+  --accent: #1d4ed8;
+  --accent-soft: rgba(29, 78, 216, 0.10);
+  --accent-ink: #ffffff;
+  --glow: rgba(124, 58, 237, 0.11);
+  --glow-secondary: rgba(37, 99, 235, 0.08);
+  --brand-rail: #1e1b2e;
+  --brand-rail-surface: #2c2842;
+  --brand-rail-border: #3e385c;
+  --brand-rail-text: #f5f3ff;
+  --brand-rail-dim: #cbc6e6;
+  --brand-accent: #7c3aed;
+  --brand-accent-ink: #ffffff;
+  --brand-soft: rgba(124, 58, 237, 0.22);
+}
+:root[data-theme='light'][data-palette='pine'] {
+  --bg: #f4f7f6;
+  --surface: #ffffff;
+  --surface-2: #e9f0ee;
+  --surface-3: #dee8e5;
+  --border: #d3dfdb;
+  --border-strong: #61746f;
+  --text: #12211e;
+  --dim: #394f4a;
+  --mute: #4c645e;
+  --accent: #035e8f;
+  --accent-soft: rgba(3, 94, 143, 0.10);
+  --accent-ink: #ffffff;
+  --glow: rgba(45, 212, 191, 0.13);
+  --glow-secondary: rgba(3, 105, 161, 0.08);
+  --brand-rail: #182622;
+  --brand-rail-surface: #233630;
+  --brand-rail-border: #314a42;
+  --brand-rail-text: #edf7f4;
+  --brand-rail-dim: #bfd4cd;
+  --brand-accent: #2dd4bf;
+  --brand-accent-ink: #0d211d;
+  --brand-soft: rgba(45, 212, 191, 0.18);
+}
+
+/* 雙強調色 Beta 主題的深色導覽列與層次強調 */
+:root:is([data-palette='amber'], [data-palette='terracotta'], [data-palette='amethyst'], [data-palette='pine']) .topbar {
+  background: color-mix(in srgb, var(--brand-rail) 92%, transparent);
+  border-bottom-color: var(--brand-rail-border);
+  box-shadow: 0 1px 0 rgba(0, 0, 0, 0.18);
+}
+:root:is([data-palette='amber'], [data-palette='terracotta'], [data-palette='amethyst'], [data-palette='pine']) .topbar-in .home {
+  color: var(--brand-rail-text);
+}
+:root:is([data-palette='amber'], [data-palette='terracotta'], [data-palette='amethyst'], [data-palette='pine']) .topbar-in .home::before {
+  background: var(--brand-accent);
+  box-shadow: 0 0 0 3px var(--brand-soft);
+}
+:root:is([data-palette='amber'], [data-palette='terracotta'], [data-palette='amethyst'], [data-palette='pine']) .topbar-in .home:hover {
+  color: var(--brand-accent);
+  background: var(--brand-rail-surface);
+}
+:root:is([data-palette='amber'], [data-palette='terracotta'], [data-palette='amethyst'], [data-palette='pine']) .tabs a {
+  color: var(--brand-rail-dim);
+}
+:root:is([data-palette='amber'], [data-palette='terracotta'], [data-palette='amethyst'], [data-palette='pine']) .tabs a:hover {
+  background: var(--brand-rail-surface);
+  color: var(--brand-rail-text);
+}
+:root:is([data-palette='amber'], [data-palette='terracotta'], [data-palette='amethyst'], [data-palette='pine']) .tabs a[aria-current='page'] {
+  background: var(--brand-accent);
+  color: var(--brand-accent-ink);
+  font-weight: 700;
+  box-shadow: none;
+}
+:root:is([data-palette='amber'], [data-palette='terracotta'], [data-palette='amethyst'], [data-palette='pine']) .topbar-right > .lang-switch,
+:root:is([data-palette='amber'], [data-palette='terracotta'], [data-palette='amethyst'], [data-palette='pine']) .topbar-right > .help-link,
+:root:is([data-palette='amber'], [data-palette='terracotta'], [data-palette='amethyst'], [data-palette='pine']) .topbar-right .appearance-toggle,
+:root:is([data-palette='amber'], [data-palette='terracotta'], [data-palette='amethyst'], [data-palette='pine']) .topbar-right .cloud-menu > summary,
+:root:is([data-palette='amber'], [data-palette='terracotta'], [data-palette='amethyst'], [data-palette='pine']) .topbar-right [data-cloud-login] {
+  background: var(--brand-rail-surface);
+  color: var(--brand-rail-text);
+  border-color: var(--brand-rail-border);
+}
+:root:is([data-palette='amber'], [data-palette='terracotta'], [data-palette='amethyst'], [data-palette='pine']) .topbar-right > .lang-switch:hover,
+:root:is([data-palette='amber'], [data-palette='terracotta'], [data-palette='amethyst'], [data-palette='pine']) .topbar-right > .help-link:hover,
+:root:is([data-palette='amber'], [data-palette='terracotta'], [data-palette='amethyst'], [data-palette='pine']) .topbar-right .appearance-toggle:hover,
+:root:is([data-palette='amber'], [data-palette='terracotta'], [data-palette='amethyst'], [data-palette='pine']) .topbar-right .cloud-menu > summary:hover,
+:root:is([data-palette='amber'], [data-palette='terracotta'], [data-palette='amethyst'], [data-palette='pine']) .topbar-right .cloud-menu[open] > summary,
+:root:is([data-palette='amber'], [data-palette='terracotta'], [data-palette='amethyst'], [data-palette='pine']) .topbar-right [data-cloud-login]:hover {
+  border-color: var(--brand-accent);
+  color: var(--brand-rail-text);
+  background: color-mix(in srgb, var(--brand-accent) 16%, var(--brand-rail-surface));
+}
+:root:is([data-palette='amber'], [data-palette='terracotta'], [data-palette='amethyst'], [data-palette='pine']) .appearance-toggle::before {
+  background: var(--brand-accent);
+  box-shadow: 0 0 0 2px var(--brand-soft);
+}
+:root:is([data-palette='amber'], [data-palette='terracotta'], [data-palette='amethyst'], [data-palette='pine']) .section-title,
+:root:is([data-palette='amber'], [data-palette='terracotta'], [data-palette='amethyst'], [data-palette='pine']) .kanji-detail {
+  border-left-color: var(--brand-accent);
 }
 
 /* ── 介面質感風格（4 款：modern / soft / editorial / notebook） ── */
@@ -985,6 +1279,42 @@ body[data-page='root'] .page-head {
     linear-gradient(var(--preview-mono-accent), var(--preview-mono-accent)) 30px 12px / 44px 4px no-repeat,
     linear-gradient(var(--preview-mono-surface), var(--preview-mono-surface)) 10px 24px / calc(100% - 20px) 12px no-repeat,
     var(--preview-mono-bg);
+}
+.palette-amber {
+  background:
+    radial-gradient(circle at 14px 8px, var(--preview-amber-brand) 3.5px, transparent 4px),
+    linear-gradient(var(--preview-amber-brand), var(--preview-amber-brand)) 23px 6px / 22px 4px no-repeat,
+    linear-gradient(var(--preview-amber-rail), var(--preview-amber-rail)) 0 0 / 100% 16px no-repeat,
+    linear-gradient(var(--preview-amber-accent), var(--preview-amber-accent)) 10px 26px / 34px 6px no-repeat,
+    linear-gradient(var(--preview-amber-surface), var(--preview-amber-surface)) 8px 21px / calc(100% - 16px) 17px no-repeat,
+    var(--preview-amber-bg);
+}
+.palette-terracotta {
+  background:
+    radial-gradient(circle at 14px 8px, var(--preview-terracotta-brand) 3.5px, transparent 4px),
+    linear-gradient(var(--preview-terracotta-brand), var(--preview-terracotta-brand)) 23px 6px / 22px 4px no-repeat,
+    linear-gradient(var(--preview-terracotta-rail), var(--preview-terracotta-rail)) 0 0 / 100% 16px no-repeat,
+    linear-gradient(var(--preview-terracotta-accent), var(--preview-terracotta-accent)) 10px 26px / 34px 6px no-repeat,
+    linear-gradient(var(--preview-terracotta-surface), var(--preview-terracotta-surface)) 8px 21px / calc(100% - 16px) 17px no-repeat,
+    var(--preview-terracotta-bg);
+}
+.palette-amethyst {
+  background:
+    radial-gradient(circle at 14px 8px, var(--preview-amethyst-brand) 3.5px, transparent 4px),
+    linear-gradient(var(--preview-amethyst-brand), var(--preview-amethyst-brand)) 23px 6px / 22px 4px no-repeat,
+    linear-gradient(var(--preview-amethyst-rail), var(--preview-amethyst-rail)) 0 0 / 100% 16px no-repeat,
+    linear-gradient(var(--preview-amethyst-accent), var(--preview-amethyst-accent)) 10px 26px / 34px 6px no-repeat,
+    linear-gradient(var(--preview-amethyst-surface), var(--preview-amethyst-surface)) 8px 21px / calc(100% - 16px) 17px no-repeat,
+    var(--preview-amethyst-bg);
+}
+.palette-pine {
+  background:
+    radial-gradient(circle at 14px 8px, var(--preview-pine-brand) 3.5px, transparent 4px),
+    linear-gradient(var(--preview-pine-brand), var(--preview-pine-brand)) 23px 6px / 22px 4px no-repeat,
+    linear-gradient(var(--preview-pine-rail), var(--preview-pine-rail)) 0 0 / 100% 16px no-repeat,
+    linear-gradient(var(--preview-pine-accent), var(--preview-pine-accent)) 10px 26px / 34px 6px no-repeat,
+    linear-gradient(var(--preview-pine-surface), var(--preview-pine-surface)) 8px 21px / calc(100% - 16px) 17px no-repeat,
+    var(--preview-pine-bg);
 }
 .preview-aurora {
   background:

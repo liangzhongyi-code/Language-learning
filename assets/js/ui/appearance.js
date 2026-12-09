@@ -101,8 +101,8 @@ export function appearanceHtml() {
         <label><input type="radio" name="appearance-theme" data-appearance="theme" value="dark">深色</label>
         <label><input type="radio" name="appearance-theme" data-appearance="theme" value="light">淺色</label>
       </div></fieldset>
-      <fieldset><legend>主題風格（8 款）</legend><div class="appearance-grid">
-        ${PALETTES.map((p) => `<label class="appearance-choice"><input type="radio" name="appearance-palette" data-appearance="palette" value="${p.value}"><span class="appearance-preview palette-${p.value}" aria-hidden="true"></span><span class="appearance-title">${p.label}</span><small>${p.note}</small></label>`).join('')}
+      <fieldset><legend>主題風格（${PALETTES.length} 款）</legend><div class="appearance-grid">
+        ${PALETTES.map((p) => `<label class="appearance-choice"><input type="radio" name="appearance-palette" data-appearance="palette" value="${p.value}"><span class="appearance-preview palette-${p.value}" aria-hidden="true"></span><span class="appearance-title">${p.label}${p.badge ? `<span class="appearance-tag">${p.badge}</span>` : ''}</span><small>${p.note}</small></label>`).join('')}
       </div></fieldset>
       <fieldset><legend>介面質感（4 款）</legend><div class="appearance-grid">
         ${STYLES.map((s) => `<label class="appearance-choice"><input type="radio" name="appearance-style" data-appearance="style" value="${s.value}"><span class="appearance-preview preview-style-${s.value}" aria-hidden="true"></span><span class="appearance-title">${s.label}${s.badge ? `<span class="appearance-tag">${s.badge}</span>` : ''}</span><small>${s.note}</small></label>`).join('')}
