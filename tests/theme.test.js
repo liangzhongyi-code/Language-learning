@@ -38,12 +38,10 @@ test('主題啟動腳本對深色、壞資料與停用儲存都安全退回深�
   assert.equal(boot(null, true).theme, 'dark');
 });
 
-test('外觀啟動腳本與模組正規化在全部 624 種組合一致，且預設仍為現代俐落', () => {
-  assert.equal(PALETTES.length, 13);
-  for (const value of ['amber', 'terracotta', 'amethyst', 'pine']) {
-    assert.equal(PALETTES.find((p) => p.value === value)?.badge, 'Beta', `${value} 必須標示 Beta`);
-  }
-  assert.ok(PALETTES.slice(0, 9).every((p) => p.badge === undefined), '非 Beta 9 款不標示 Beta');
+test('外觀啟動腳本與模組正規化在全部 192 種組合一致，且預設仍為現代俐落', () => {
+  assert.equal(PALETTES.length, 4);
+  assert.deepEqual(PALETTES.map((p) => p.value), ['classic', 'mono', 'violet', 'mint']);
+  assert.ok(PALETTES.every((p) => p.badge === undefined), '精簡後的 4 款主題不標示 Beta');
   assert.ok(PALETTES.some((p) => p.value === 'mint' && p.label === '松針薄荷'), '應包含松針薄荷主題');
   assert.equal(STYLES.length, 4);
   assert.equal(STYLES[0].value, 'modern');
@@ -58,8 +56,8 @@ test('外觀啟動腳本與模組正規化在全部 624 種組合一致，且預
   }
 });
 
-test('外觀拒絕未知值與假布林，舊備份缺欄位仍可用', () => {
-  for (const value of [null, [], 9, {}, { theme: 'light' }, { palette: 'constructor', background: '__proto__', style: 'glass', reducedEffects: 'false' }]) {
+test('外觀拒絕未知值、已移除色票與假布林，舊備份缺欄位仍可用', () => {
+  for (const value of [null, [], 9, {}, { theme: 'light' }, { palette: 'forest' }, { palette: 'amber' }, { palette: 'constructor', background: '__proto__', style: 'glass', reducedEffects: 'false' }]) {
     const expected = normalizeAppearance(value);
     assert.deepEqual(boot(JSON.stringify(value)), { ...expected, reducedEffects: String(expected.reducedEffects) });
   }
@@ -68,10 +66,10 @@ test('外觀拒絕未知值與假布林，舊備份缺欄位仍可用', () => {
 });
 
 test('外觀偏好隨原有備份往返且不吃掉學習偏好', () => {
-  const prefs = { theme: 'light', palette: 'forest', background: 'dust', style: 'notebook', reducedEffects: true, kanjiMode: 'kana', grammarLines: false };
+  const prefs = { theme: 'light', palette: 'mint', background: 'dust', style: 'notebook', reducedEffects: true, kanjiMode: 'kana', grammarLines: false };
   const parsed = parseBackup(JSON.stringify(exportPayload({ prefs }, 123)));
   assert.equal(parsed.ok, true);
   assert.deepEqual(parsed.data.prefs, prefs);
-  const beta = { ...prefs, palette: 'amber' };
-  assert.deepEqual(parseBackup(JSON.stringify(exportPayload({ prefs: beta }, 123))).data.prefs, beta);
+  const violet = { ...prefs, palette: 'violet' };
+  assert.deepEqual(parseBackup(JSON.stringify(exportPayload({ prefs: violet }, 123))).data.prefs, violet);
 });

@@ -96,29 +96,29 @@ test('H06 兩種導覽列都在導覽列後接上搬家提示，站內連結用�
 
 test('外觀設定寫入同一份 prefs，且保留漢字與學習設定', () => {
   const h = harness({ kanjiMode: 'kana', grammarLines: false });
-  h.setAppearance('palette', 'forest');
+  h.setAppearance('palette', 'mint');
   h.setAppearance('background', 'dust');
   h.setAppearance('style', 'editorial');
   h.setAppearance('theme', 'light');
   const prefs = JSON.parse(h.values.get(h.key));
   assert.equal(prefs.kanjiMode, 'kana');
   assert.equal(prefs.grammarLines, false);
-  assert.equal(prefs.palette, 'forest');
+  assert.equal(prefs.palette, 'mint');
   assert.equal(prefs.background, 'dust');
   assert.equal(prefs.style, 'editorial');
   assert.equal(h.document.documentElement.dataset.style, 'editorial');
   assert.equal(h.document.documentElement.dataset.theme, 'light');
-  assert.equal(h.controls.find((c) => c.value === 'forest').checked, true);
+  assert.equal(h.controls.find((c) => c.value === 'mint').checked, true);
   assert.equal(h.controls.find((c) => c.value === 'editorial').checked, true);
   assert.match(h.status.textContent, /已套用並儲存/);
 });
 
 test('儲存被拒絕後連續更換外觀仍保留本頁狀態，並明確提醒', () => {
   const h = harness({}, true);
-  h.setAppearance('palette', 'warm');
+  h.setAppearance('palette', 'violet');
   h.setAppearance('background', 'dust');
   h.setAppearance('theme', 'light');
-  assert.equal(h.document.documentElement.dataset.palette, 'warm');
+  assert.equal(h.document.documentElement.dataset.palette, 'violet');
   assert.equal(h.document.documentElement.dataset.background, 'dust');
   assert.equal(h.document.documentElement.dataset.theme, 'light');
   assert.match(h.status.textContent, /無法保存/);
@@ -127,20 +127,20 @@ test('儲存被拒絕後連續更換外觀仍保留本頁狀態，並明確提�
   h.allowStorage();
   h.setAppearance('reducedEffects', true);
   const saved = JSON.parse(h.values.get(h.key));
-  assert.equal(saved.palette, 'warm', '恢復儲存時先前未存成功的配色也要保存');
+  assert.equal(saved.palette, 'violet', '恢復儲存時先前未存成功的配色也要保存');
   assert.equal(saved.background, 'dust');
 });
 
 test('備份匯入與其他分頁變更會同步根節點和已展開面板', () => {
-  const h = harness({ palette: 'forest', background: 'dust' });
+  const h = harness({ palette: 'mint', background: 'dust' });
   h.values.set(h.key, JSON.stringify({ theme: 'light' }));
   h.window.dispatchEvent(new Event('lang-learn:prefs-imported'));
   assert.equal(h.document.documentElement.dataset.palette, 'classic');
   assert.equal(h.document.documentElement.dataset.background, 'aurora');
   assert.equal(h.controls.find((c) => c.value === 'light').checked, true);
-  h.values.set(h.key, JSON.stringify({ palette: 'warm', reducedEffects: true }));
+  h.values.set(h.key, JSON.stringify({ palette: 'mono', reducedEffects: true }));
   h.window.dispatchEvent({ type: 'storage', key: h.key });
-  assert.equal(h.document.documentElement.dataset.palette, 'warm');
+  assert.equal(h.document.documentElement.dataset.palette, 'mono');
   assert.equal(h.controls.find((c) => c.type === 'checkbox').checked, true);
 });
 
@@ -213,14 +213,16 @@ test('cloud 站導覽列與頁內連結移除 .html 避免 307；非 cloud 站�
 });
 
 test('設定面板可調整自由測驗出題頻率預設模式與進階倍率並保存到 prefs', () => {
-  const beta = harness({}, false, 'renderNav');
-  assert.match(beta.document.body.html, /主題風格（13 款）/);
-  for (const value of ['mint', 'amber', 'terracotta', 'amethyst', 'pine']) {
-    assert.match(beta.document.body.html, new RegExp(`data-appearance="palette" value="${value}"`));
-    beta.setAppearance('palette', value);
-    assert.equal(JSON.parse(beta.values.get(beta.key)).palette, value);
+  const panel = harness({}, false, 'renderNav');
+  assert.match(panel.document.body.html, /主題風格（4 款）/);
+  for (const value of ['classic', 'mono', 'violet', 'mint']) {
+    assert.match(panel.document.body.html, new RegExp(`data-appearance="palette" value="${value}"`));
+    panel.setAppearance('palette', value);
+    assert.equal(JSON.parse(panel.values.get(panel.key)).palette, value);
   }
-  assert.equal((beta.document.body.html.match(/<span class="appearance-tag">Beta<\/span>/g) || []).length, 4);
+  assert.doesNotMatch(panel.document.body.html, /<span class="appearance-tag">Beta<\/span>/);
+  assert.match(panel.document.body.html, /class="freq-preset-grid"/);
+  assert.doesNotMatch(panel.document.body.html, /appearance-modes freq-presets/);
   const h = harness({}, false, 'renderNav');
   assert.match(h.document.body.html, /data-freq-preset/);
   assert.match(h.document.body.html, /data-freq-range="weak"/);

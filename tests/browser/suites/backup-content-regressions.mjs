@@ -69,7 +69,7 @@ export async function run({ page, origin }) {
       ...(await import('/assets/js/ui/prefs.js')).loadPrefs(),
       ...(await import('/assets/js/core/feedback-policy.js')).defaultFeedbackPrefs(),
     }));
-    const alternatives = { theme: ['dark', 'light'], palette: ['classic', 'forest'], background: ['aurora', 'plain'],
+    const alternatives = { theme: ['dark', 'light'], palette: ['classic', 'mint'], background: ['aurora', 'plain'],
       style: ['modern', 'soft'], kanaMode: ['both', 'hiragana'], readingAskIn: ['zh', 'target'], kanjiMode: ['show', 'kana'],
       quizFreqPreset: ['balanced', 'weak'], quizWeakWeight: ['2.5', '4'], quizMasteredWeight: ['0.5', '0.2'] };
     for (const [key, value] of Object.entries(defaults)) {
@@ -257,11 +257,11 @@ export async function run({ page, origin }) {
     await check('舊偏好先遷移再合併：' + name, async () => {
       await page.evaluate(async () => {
         const { loadPrefs, savePrefs } = await import('/assets/js/ui/prefs.js');
-        savePrefs({ ...loadPrefs(), kanjiMode: 'ruby', palette: 'forest', quietMode: true, 'daily.en.newLimit': 7 });
+        savePrefs({ ...loadPrefs(), kanjiMode: 'ruby', palette: 'mint', quietMode: true, 'daily.en.newLimit': 7 });
       });
       const prefs = await importPrefs(incoming, version);
       assert.equal(prefs.kanjiMode, expected);
-      assert.equal(prefs.palette, 'forest');
+      assert.equal(prefs.palette, 'mint');
       assert.equal(prefs.quietMode, true);
       assert.equal(prefs['daily.en.newLimit'], 7, '未包含在備份內的本機偏好維持合併政策');
       await page.reload();

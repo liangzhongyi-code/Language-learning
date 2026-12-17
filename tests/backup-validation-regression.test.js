@@ -52,7 +52,7 @@ test('舊備份：外殼只接受實際整數 v0／v1，壞版本不借合法 pr
 });
 
 test('舊備份：偏好只接受目前可操作的合法模式與布林，不允許未知或危險鍵', () => {
-  const prefs = { theme: 'light', palette: 'forest', background: 'dust', style: 'editorial', reducedEffects: true,
+  const prefs = { theme: 'light', palette: 'mint', background: 'dust', style: 'editorial', reducedEffects: true,
     grammarLines: false, kanaMode: 'both', readingAskIn: 'target', kanjiMode: 'ruby', keyboardSeen: false, hideKanji: true };
   assert.deepEqual(parse({ prefs }).data.prefs, prefs);
   assert.equal(parse({ prefs: { style: 'notebook' } }).data.prefs.style, 'notebook');

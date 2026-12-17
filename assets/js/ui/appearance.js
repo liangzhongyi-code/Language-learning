@@ -98,8 +98,8 @@ export function appearanceHtml() {
       <div class="appearance-head"><div><h2>你的學習空間</h2><p>自選主題配色與背景氛圍，所有頁面即時套用。</p></div>
         <button type="button" class="appearance-close" data-appearance-close aria-label="關閉外觀設定">×</button></div>
       <fieldset><legend>顯示模式</legend><div class="appearance-modes">
-        <label><input type="radio" name="appearance-theme" data-appearance="theme" value="dark">深色</label>
-        <label><input type="radio" name="appearance-theme" data-appearance="theme" value="light">淺色</label>
+        <label class="mode-option"><svg class="ui-icon mode-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg><input type="radio" name="appearance-theme" data-appearance="theme" value="dark">深色</label>
+        <label class="mode-option"><svg class="ui-icon mode-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="M4.93 4.93l1.41 1.41"/><path d="M17.66 17.66l1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="M4.93 19.07l1.41-1.41"/><path d="M17.66 6.34l1.41-1.41"/></svg><input type="radio" name="appearance-theme" data-appearance="theme" value="light">淺色</label>
       </div></fieldset>
       <fieldset><legend>主題風格（${PALETTES.length} 款）</legend><div class="appearance-grid">
         ${PALETTES.map((p) => `<label class="appearance-choice"><input type="radio" name="appearance-palette" data-appearance="palette" value="${p.value}"><span class="appearance-preview palette-${p.value}" aria-hidden="true"></span><span class="appearance-title">${p.label}${p.badge ? `<span class="appearance-tag">${p.badge}</span>` : ''}</span><small>${p.note}</small></label>`).join('')}
@@ -114,8 +114,13 @@ export function appearanceHtml() {
       <p class="appearance-note">勾選後關閉動態、微塵與磨砂模糊，並降低柔光強度；測驗卡片一律使用實心底色。</p>
       <p class="appearance-note" data-system-effects hidden>系統目前已啟用「減少動態」：停止動畫、關閉磨砂模糊並降低柔光強度，保留靜態微塵；勾選「降低特效」仍會關閉微塵。</p>
       <fieldset class="freq-fieldset"><legend>自由測驗出題頻率</legend>
-        <div class="appearance-modes freq-presets">
-          ${FREQUENCY_PRESETS.map((p) => `<label><input type="radio" name="quiz-freq-preset" data-freq-preset value="${p.value}">${p.label}</label>`).join('')}
+        <div class="freq-preset-grid">
+          ${FREQUENCY_PRESETS.map((p) => {
+            const ratio = p.weakWeight === '1' && p.masteredWeight === '1'
+              ? '全題 1× 均等'
+              : `易錯 ${p.weakWeight}× · 已對 ${p.masteredWeight}×`;
+            return `<label class="freq-card"><input type="radio" name="quiz-freq-preset" data-freq-preset value="${p.value}"><span class="freq-card-head"><span class="freq-card-title">${p.label}</span><span class="freq-card-dot" aria-hidden="true"></span></span><small class="freq-card-ratio">${ratio}</small></label>`;
+          }).join('')}
         </div>
         <p class="freq-summary-note" data-freq-summary></p>
         <details class="freq-advanced">

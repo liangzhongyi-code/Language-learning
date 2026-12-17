@@ -82,7 +82,7 @@ export async function run({ page, origin }) {
 
   /* 換配色：線色由 CSS 決定，跟著變，不需重畫（色塊邊框有轉場動畫，等它結束） */
   const before = await page.locator('.gram-list .card .gap-mid path').first().evaluate((path) => getComputedStyle(path).stroke);
-  await page.evaluate(() => { document.documentElement.dataset.theme = 'light'; document.documentElement.dataset.palette = 'forest'; });
+  await page.evaluate(() => { document.documentElement.dataset.theme = 'light'; document.documentElement.dataset.palette = 'mint'; });
   assert.ok((await settle(0, (r) => r.colorsMatch)).colorsMatch, '換配色後線色仍與色塊相同');
   const after = await page.locator('.gram-list .card .gap-mid path').first().evaluate((path) => getComputedStyle(path).stroke);
   assert.notEqual(after, before, '換配色後線色應改變');
