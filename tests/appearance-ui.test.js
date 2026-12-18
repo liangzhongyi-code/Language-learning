@@ -24,13 +24,18 @@ function harness(initial = {}, fail = false, navEntry = null, { mode = 'off', an
   ];
   const status = { textContent: '' };
   const systemNote = { hidden: true };
+  const paletteOverrideNote = { hidden: true };
   const panelListeners = new Map();
   const content = { top: 181, getBoundingClientRect() { return { top: this.top }; }, style: { setProperty(name, value) { this[name] = value; } } };
   const panel = {
     open: false,
     prepend() {},
     querySelectorAll: (selector) => selector === '[data-appearance]' ? controls : [],
-    querySelector: (selector) => selector === '.appearance-panel' ? content : selector === '[data-appearance-status]' ? status : selector === '[data-system-effects]' ? systemNote : { addEventListener() {}, focus() {} },
+    querySelector: (selector) => selector === '.appearance-panel' ? content
+      : selector === '[data-appearance-status]' ? status
+      : selector === '[data-system-effects]' ? systemNote
+      : selector === '[data-palette-override-note]' ? paletteOverrideNote
+      : { addEventListener() {}, focus() {} },
     addEventListener(type, callback) { panelListeners.set(type, callback); },
   };
   const body = { dataset: { lang: 'ja', page: 'home' }, html: '', insertAdjacentHTML(position, html) { this.html += html; } };
@@ -64,7 +69,7 @@ function harness(initial = {}, fail = false, navEntry = null, { mode = 'off', an
     { importModuleDynamically: async () => ({ mountCloudView() {} }) });
   if (navEntry) api[navEntry]();
   else api.bindAppearance();
-  return { ...api, banners, docListeners, values, key, window, document, controls, status, systemNote, media, panel, content, change: (input) => panelListeners.get('change')({ target: input }), toggle: () => panelListeners.get('toggle')(), allowStorage() { blocked = false; } };
+  return { ...api, banners, docListeners, values, key, window, document, controls, status, systemNote, paletteOverrideNote, media, panel, content, change: (input) => panelListeners.get('change')({ target: input }), toggle: () => panelListeners.get('toggle')(), allowStorage() { blocked = false; } };
 }
 
 test('根頁與語言內頁只有外觀入口，且可直接切換並保存深淺模式與測試中風格', () => {
@@ -73,7 +78,9 @@ test('根頁與語言內頁只有外觀入口，且可直接切換並保存深�
     assert.equal((h.document.body.html.match(/data-appearance-panel/g) || []).length, 1);
     assert.doesNotMatch(h.document.body.html, /data-theme-toggle/);
     assert.match(h.document.body.html, /value="notebook"[\s\S]*日系筆記<span class="appearance-tag">測試中<\/span>/);
+    assert.match(h.document.body.html, /value="classroom"[\s\S]*日系教室<span class="appearance-tag">同步配色<\/span>/);
     assert.equal(h.document.documentElement.dataset.style, 'modern');
+    assert.equal(h.paletteOverrideNote.hidden, true);
     for (const theme of ['light', 'dark']) {
       h.change(h.controls.find((c) => c.dataset.appearance === 'theme' && c.value === theme));
       assert.equal(h.document.documentElement.dataset.theme, theme);
@@ -83,6 +90,11 @@ test('根頁與語言內頁只有外觀入口，且可直接切換並保存深�
     h.change(h.controls.find((c) => c.dataset.appearance === 'style' && c.value === 'notebook'));
     assert.equal(h.document.documentElement.dataset.style, 'notebook');
     assert.equal(JSON.parse(h.values.get(h.key)).style, 'notebook');
+    assert.equal(h.paletteOverrideNote.hidden, true);
+    h.change(h.controls.find((c) => c.dataset.appearance === 'style' && c.value === 'classroom'));
+    assert.equal(h.document.documentElement.dataset.style, 'classroom');
+    assert.equal(JSON.parse(h.values.get(h.key)).style, 'classroom');
+    assert.equal(h.paletteOverrideNote.hidden, false);
   }
 });
 

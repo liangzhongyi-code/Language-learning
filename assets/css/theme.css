@@ -369,6 +369,79 @@
   --lift-lg: 0 4px 0 var(--nb-shadow);
 }
 
+/* ── 日系教室（同步配色）：薄荷點點紙＋深可可棕粗描邊＋馬卡龍 5 色粉彩 ── */
+:root[data-style='classroom'],
+:root[data-palette][data-style='classroom'] {
+  --bg: #181413;
+  --surface: #221d1b;
+  --surface-2: #2b2422;
+  --surface-3: #352d2a;
+  --border: #443934;
+  --border-strong: #9c8a81;
+  --text: #f4ede7;
+  --dim: #ccbfb6;
+  --mute: #b0a197;
+  --accent: #6cd4a5;
+  --accent-soft: rgba(108, 212, 165, 0.16);
+  --accent-ink: #112119;
+  --glow: rgba(108, 212, 165, 0.14);
+  --glow-secondary: rgba(236, 198, 128, 0.10);
+  --cr-ink: #9c887d;
+  --cr-shadow: #0b0908;
+  --cr-dot: rgba(108, 212, 165, 0.14);
+  --cr-dash: #5c7d6c;
+  --cr-play: #3c9b70;
+  --cr-play-hover: #49b383;
+  --cr-play-ink: #ffffff;
+  --cr-p1: #1a2923;
+  --cr-p2: #1a2330;
+  --cr-p3: #2c2618;
+  --cr-p4: #2d211b;
+  --cr-p5: #231e30;
+  --cr-note-pill: #1e3329;
+  --cr-correct-bg: #2f2a19;
+  --radius-sm: 12px;
+  --radius: 18px;
+  --radius-lg: 22px;
+  --lift: 0 3px 0 var(--cr-shadow);
+  --lift-lg: 0 4px 0 var(--cr-shadow);
+  --font-display: 'Hiragino Maru Gothic ProN', 'Yu Gothic UI', 'BIZ UDPGothic', 'PingFang TC', 'Segoe UI Variable Display', 'Noto Sans TC', 'Microsoft JhengHei', ui-rounded, system-ui, sans-serif;
+  --font-body: 'Hiragino Maru Gothic ProN', 'Yu Gothic UI', 'BIZ UDPGothic', 'PingFang TC', 'Segoe UI Variable Text', 'Noto Sans TC', 'Microsoft JhengHei', ui-rounded, system-ui, sans-serif;
+}
+:root[data-theme='light'][data-style='classroom'],
+:root[data-theme='light'][data-palette][data-style='classroom'] {
+  --bg: #f4faf6;
+  --surface: #ffffff;
+  --surface-2: #edf6f0;
+  --surface-3: #e1f0e6;
+  --border: #cfe1d5;
+  --border-strong: #6e5e57;
+  --text: #382a25;
+  --dim: #5d4c45;
+  --mute: #6b5850;
+  --accent: #1f6e4b;
+  --accent-soft: rgba(45, 138, 97, 0.14);
+  --accent-ink: #ffffff;
+  --glow: rgba(66, 163, 118, 0.11);
+  --glow-secondary: rgba(240, 200, 120, 0.09);
+  --cr-ink: #42322d;
+  --cr-shadow: #42322d;
+  --cr-dot: rgba(45, 138, 97, 0.17);
+  --cr-dash: #9ec8b3;
+  --cr-play: #42a376;
+  --cr-play-hover: #358c64;
+  --cr-play-ink: #ffffff;
+  --cr-p1: #e8f5ee;
+  --cr-p2: #eaf3fc;
+  --cr-p3: #fdf3d3;
+  --cr-p4: #fceee1;
+  --cr-p5: #f0eefc;
+  --cr-note-pill: #dff2e7;
+  --cr-correct-bg: #fdf3d3;
+  --lift: 0 3px 0 var(--cr-shadow);
+  --lift-lg: 0 4px 0 var(--cr-shadow);
+}
+
 /* 尊重使用者的減少動態偏好 */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
@@ -905,6 +978,19 @@ body[data-page='root'] .page-head {
   border-radius: 12px;
   border: 1.5px solid var(--border-strong);
   box-shadow: 0 2px 0 var(--border-strong);
+}
+.preview-style-classroom {
+  position: relative;
+  background:
+    radial-gradient(circle at calc(100% - 14px) 11px, #42a376 4px, #42322d 4.3px, #42322d 5.5px, transparent 5.8px),
+    linear-gradient(#e8f5ee, #e8f5ee) 8px 20px / calc(33.3% - 9px) 16px no-repeat,
+    linear-gradient(#eaf3fc, #eaf3fc) calc(33.3% + 3px) 20px / calc(33.3% - 8px) 16px no-repeat,
+    linear-gradient(#fdf3d3, #fdf3d3) calc(66.6% + 1px) 20px / calc(33.3% - 9px) 16px no-repeat,
+    radial-gradient(rgba(45, 138, 97, 0.24) 1px, transparent 1.2px) 0 0 / 8px 8px,
+    #f4faf6;
+  border-radius: 12px;
+  border: 1.75px solid #42322d;
+  box-shadow: 0 2px 0 #42322d;
 }
 
 .appearance-modes {
@@ -3921,6 +4007,663 @@ html.has-keyboard .cz-word .key { display: inline-flex; }
 :root[data-style='notebook'][data-reduced-effects='true'] .word:hover,
 :root[data-style='notebook'][data-reduced-effects='true'] .rd-pick:hover,
 :root[data-style='notebook'][data-reduced-effects='true'] .exam-preset-card:hover {
+  transform: none;
+}
+
+/* ══════════════════════════════════════════════════════════
+   日系教室（同步配色）：薄荷點點紙＋可可棕粗描邊＋馬卡龍粉彩
+   ══════════════════════════════════════════════════════════ */
+
+:root[data-style='classroom'] body {
+  font-family: var(--font-body);
+  background-color: var(--bg);
+  background-image: radial-gradient(var(--cr-dot) 1.35px, transparent 1.45px);
+  background-size: 22px 22px;
+}
+:root[data-style='classroom'] h1,
+:root[data-style='classroom'] h2,
+:root[data-style='classroom'] h3 {
+  font-family: var(--font-display);
+  letter-spacing: -0.015em;
+}
+
+/* ── 頂部導覽列（虛線底線＋膠囊按鈕＋粉彩選中頁籤） ── */
+:root[data-style='classroom'] .topbar {
+  background: color-mix(in srgb, var(--bg) 94%, var(--surface));
+  border-bottom: 1.5px dashed var(--cr-dash);
+  backdrop-filter: none;
+}
+:root[data-style='classroom'] .topbar-in .home {
+  font-family: var(--font-display);
+  font-weight: 800;
+  padding: 6px 14px;
+  border-radius: var(--radius-pill);
+  border: 1.75px solid var(--cr-ink);
+  background: var(--surface);
+  box-shadow: 0 2px 0 var(--cr-shadow);
+}
+:root[data-style='classroom'] .topbar-in .home::before {
+  background: var(--cr-play);
+  border: 1.5px solid var(--cr-ink);
+  box-shadow: none;
+}
+:root[data-style='classroom'] .tabs a {
+  border-radius: var(--radius-pill);
+  border: 1.5px solid transparent;
+  background: var(--surface);
+  color: var(--dim);
+  padding: 5px 13px;
+}
+:root[data-style='classroom'] .tabs a:hover {
+  border-color: var(--cr-ink);
+  color: var(--text);
+  background: var(--cr-p1);
+}
+:root[data-style='classroom'] .tabs a[aria-current='page'] {
+  background: var(--cr-p1);
+  border: 1.75px solid var(--cr-ink);
+  color: var(--text);
+  font-weight: 700;
+  box-shadow: 0 2px 0 var(--cr-shadow);
+}
+:root[data-style='classroom'] .lang-switch,
+:root[data-style='classroom'] .help-link,
+:root[data-style='classroom'] .appearance-toggle,
+:root[data-style='classroom'] .appearance-close,
+:root[data-style='classroom'] .cloud-menu summary,
+:root[data-style='classroom'] [data-cloud-login] {
+  border: 1.75px solid var(--cr-ink);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 2px 0 var(--cr-shadow);
+}
+:root[data-style='classroom'] .lang-switch:hover,
+:root[data-style='classroom'] .help-link:hover,
+:root[data-style='classroom'] .appearance-toggle:hover,
+:root[data-style='classroom'] .appearance-close:hover,
+:root[data-style='classroom'] .cloud-menu summary:hover,
+:root[data-style='classroom'] [data-cloud-login]:hover {
+  background: var(--cr-p1);
+  border-color: var(--cr-ink);
+  transform: translateY(-1px);
+  box-shadow: 0 3px 0 var(--cr-shadow);
+}
+:root[data-style='classroom'] .lang-switch:active,
+:root[data-style='classroom'] .help-link:active,
+:root[data-style='classroom'] .appearance-toggle:active,
+:root[data-style='classroom'] .appearance-close:active,
+:root[data-style='classroom'] .cloud-menu summary:active {
+  transform: translateY(1px);
+  box-shadow: none;
+}
+
+/* ── 外觀面板與頻率卡片 ── */
+:root[data-style='classroom'] .appearance-panel,
+:root[data-style='classroom'] .cloud-menu-panel {
+  border: 2px solid var(--cr-ink);
+  background: var(--surface);
+  box-shadow: 0 5px 0 var(--cr-shadow);
+}
+:root[data-style='classroom'] .appearance-modes {
+  border: 1.75px solid var(--cr-ink);
+  border-radius: var(--radius);
+  background: var(--surface-2);
+  box-shadow: 0 2px 0 var(--cr-shadow);
+}
+:root[data-style='classroom'] .appearance-modes label {
+  border-radius: calc(var(--radius) - 5px);
+}
+:root[data-style='classroom'] .appearance-modes label:has(input:checked) {
+  background: var(--cr-p1);
+  border-color: var(--cr-ink);
+  color: var(--text);
+  box-shadow: 0 2px 0 var(--cr-shadow);
+}
+:root[data-style='classroom'] .appearance-choice,
+:root[data-style='classroom'] .freq-card {
+  border: 1.75px solid var(--border-strong);
+  background: var(--surface);
+  box-shadow: 0 2px 0 var(--border-strong);
+}
+:root[data-style='classroom'] .appearance-choice:hover,
+:root[data-style='classroom'] .freq-card:hover {
+  border-color: var(--cr-ink);
+  background: var(--surface-2);
+  box-shadow: 0 2px 0 var(--cr-shadow);
+}
+:root[data-style='classroom'] .appearance-choice:has(input:checked),
+:root[data-style='classroom'] .freq-card:has(input:checked) {
+  border-color: var(--cr-ink);
+  background: var(--cr-p1);
+  box-shadow: 0 2px 0 var(--cr-shadow);
+}
+:root[data-style='classroom'] .freq-card:has(input:checked) .freq-card-dot {
+  border-color: var(--cr-ink);
+}
+:root[data-style='classroom'] .appearance-effects {
+  border: 1.75px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--surface-2);
+}
+
+/* ── 頁首卡片、分區小花標題與統計粉彩卡 ── */
+:root[data-style='classroom'] .page-head {
+  background: var(--surface);
+  border: 2px solid var(--cr-ink);
+  box-shadow: var(--lift-lg);
+}
+:root[data-style='classroom'] .page-head::before {
+  display: none;
+}
+:root[data-style='classroom'] .page-head .foot {
+  border-top: 1.5px dashed var(--cr-dash);
+}
+:root[data-style='classroom'] .hero-badge {
+  border: 1.5px solid var(--cr-ink);
+  background: var(--cr-p1);
+  color: var(--text);
+  box-shadow: 0 2px 0 var(--cr-shadow);
+}
+:root[data-style='classroom'] .sec-head,
+:root[data-style='classroom'] .section-title {
+  border-left: 0;
+  padding-left: 0;
+  padding-bottom: 6px;
+  border-bottom: 1.5px dashed var(--cr-dash);
+}
+:root[data-style='classroom'] .sec-head h2::before,
+:root[data-style='classroom'] .section-title::before {
+  content: '✿';
+  display: inline-block;
+  color: var(--accent);
+  font-size: 0.9em;
+  margin-right: 8px;
+  vertical-align: 1px;
+}
+
+/* ── 卡片、統計摘要與 5 色馬卡龍粉彩入口卡 ── */
+:root[data-style='classroom'] .card,
+:root[data-style='classroom'] .admin-panel {
+  background: var(--surface);
+  border: 2px solid var(--cr-ink);
+  box-shadow: var(--lift-lg);
+}
+:root[data-style='classroom'] .card.today-card {
+  border: 2px solid var(--cr-ink);
+  border-left-width: 2px;
+  padding: 16px 22px;
+  background: var(--surface);
+  box-shadow: var(--lift-lg);
+}
+:root[data-style='classroom'] .stats {
+  background: var(--cr-p1);
+  border: 2px dashed var(--cr-dash);
+  border-radius: var(--radius);
+  box-shadow: none;
+  padding: 14px 18px;
+}
+:root[data-style='classroom'] .stats:has(> .stat) {
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  padding: 0;
+  gap: 12px;
+}
+:root[data-style='classroom'] .stats > .stat {
+  border: 2px solid var(--cr-ink);
+  border-radius: var(--radius);
+  padding: 14px 16px;
+  background: var(--cr-p4);
+  box-shadow: var(--lift);
+}
+:root[data-style='classroom'] .stats > .stat:nth-child(5n + 2) { background: var(--cr-p1); }
+:root[data-style='classroom'] .stats > .stat:nth-child(5n + 3) { background: var(--cr-p3); }
+:root[data-style='classroom'] .stats > .stat:nth-child(5n + 4) { background: var(--cr-p2); }
+:root[data-style='classroom'] .stats > .stat:nth-child(5n + 5) { background: var(--cr-p5); }
+:root[data-style='classroom'] .today-card .stats {
+  background: transparent;
+  border: 0;
+  padding: 0;
+}
+:root[data-style='classroom'] .stats-due {
+  border: 1.75px dashed var(--cr-dash);
+  background: var(--cr-p1);
+}
+
+:root[data-style='classroom'] .entry {
+  border: 2px solid var(--cr-ink);
+  box-shadow: var(--lift-lg);
+  background: var(--cr-p1);
+}
+:root[data-style='classroom'] .grid-cards > .entry:nth-child(5n + 1) { background: var(--cr-p1); }
+:root[data-style='classroom'] .grid-cards > .entry:nth-child(5n + 2) { background: var(--cr-p2); }
+:root[data-style='classroom'] .grid-cards > .entry:nth-child(5n + 3) { background: var(--cr-p3); }
+:root[data-style='classroom'] .grid-cards > .entry:nth-child(5n + 4) { background: var(--cr-p4); }
+:root[data-style='classroom'] .grid-cards > .entry:nth-child(5n + 5) { background: var(--cr-p5); }
+
+:root[data-style='classroom'] .grid-cards ~ .grid-cards > .entry:nth-child(5n + 1) { background: var(--cr-p4); }
+:root[data-style='classroom'] .grid-cards ~ .grid-cards > .entry:nth-child(5n + 2) { background: var(--cr-p1); }
+:root[data-style='classroom'] .grid-cards ~ .grid-cards > .entry:nth-child(5n + 3) { background: var(--cr-p5); }
+:root[data-style='classroom'] .grid-cards ~ .grid-cards > .entry:nth-child(5n + 4) { background: var(--cr-p3); }
+:root[data-style='classroom'] .grid-cards ~ .grid-cards > .entry:nth-child(5n + 5) { background: var(--cr-p2); }
+
+:root[data-style='classroom'] .grid-cards ~ .grid-cards ~ .grid-cards > .entry:nth-child(5n + 1) { background: var(--cr-p2); }
+:root[data-style='classroom'] .grid-cards ~ .grid-cards ~ .grid-cards > .entry:nth-child(5n + 2) { background: var(--cr-p3); }
+:root[data-style='classroom'] .grid-cards ~ .grid-cards ~ .grid-cards > .entry:nth-child(5n + 3) { background: var(--cr-p4); }
+
+:root[data-style='classroom'] .entry.is-portal {
+  background: var(--cr-p2);
+}
+:root[data-style='classroom'] .entry.is-portal:nth-child(2) {
+  background: var(--cr-p1);
+}
+:root[data-style='classroom'] .entry.is-featured {
+  border-left-width: 2px;
+}
+:root[data-style='classroom'] .entry.is-static {
+  border: 2px solid var(--cr-ink);
+  box-shadow: var(--lift);
+}
+:root[data-style='classroom'] a.entry::after {
+  color: var(--cr-ink);
+  font-weight: 800;
+}
+:root[data-style='classroom'] a.entry:hover {
+  border-color: var(--cr-ink);
+  transform: translateY(-2px);
+  box-shadow: 0 6px 0 var(--cr-shadow);
+}
+:root[data-style='classroom'] a.entry:active {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 var(--cr-shadow);
+}
+:root[data-style='classroom'] .entry .icon,
+:root[data-style='classroom'] .entry.is-portal .icon {
+  border-radius: 50%;
+  background: var(--surface);
+  border: 2px solid var(--cr-ink);
+  color: var(--text);
+  box-shadow: 0 2px 0 var(--cr-shadow);
+}
+:root[data-style='classroom'] .entry .portal-meta {
+  display: inline-flex;
+  align-items: center;
+  width: fit-content;
+  margin-top: 12px;
+  padding: 4px 11px;
+  border-radius: var(--radius-pill);
+  font-size: 12px;
+  font-weight: 600;
+  background: var(--surface);
+  border: 1.5px solid var(--cr-ink);
+  color: var(--text);
+}
+
+/* ── 按鈕、長膠囊篩選列、實心草綠朗讀圓鈕與表單 ── */
+:root[data-style='classroom'] .btn {
+  border-radius: var(--radius-pill);
+  border: 2px solid var(--cr-ink);
+  background: var(--cr-play);
+  color: var(--cr-play-ink);
+  box-shadow: 0 3px 0 var(--cr-shadow);
+}
+:root[data-style='classroom'] .btn:hover {
+  filter: none;
+  background: var(--cr-play-hover);
+  transform: translateY(-2px);
+  box-shadow: 0 5px 0 var(--cr-shadow);
+}
+:root[data-style='classroom'] .btn:active {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 var(--cr-shadow);
+}
+:root[data-style='classroom'] .btn.ghost {
+  background: var(--surface);
+  color: var(--text);
+  border-color: var(--cr-ink);
+  box-shadow: 0 3px 0 var(--cr-shadow);
+}
+:root[data-style='classroom'] .btn.ghost:hover {
+  background: var(--cr-p1);
+  border-color: var(--cr-ink);
+}
+:root[data-style='classroom'] .btn.sm {
+  border-radius: var(--radius-pill);
+  box-shadow: 0 2px 0 var(--cr-shadow);
+}
+:root[data-style='classroom'] .btn:disabled {
+  transform: none;
+  box-shadow: none;
+}
+
+/* 長膠囊篩選列＋實心草綠選中膠囊 */
+:root[data-style='classroom'] .chips {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 6px;
+  border-radius: var(--radius-pill);
+  border: 1.75px solid var(--cr-ink);
+  background: var(--surface);
+  box-shadow: 0 2px 0 var(--cr-shadow);
+}
+:root[data-style='classroom'] .chip {
+  border: 1.5px solid transparent;
+  background: transparent;
+  color: var(--dim);
+  border-radius: var(--radius-pill);
+  box-shadow: none;
+  padding: 5px 13px;
+}
+:root[data-style='classroom'] .chip:hover:not(:disabled) {
+  background: var(--cr-p1);
+  color: var(--text);
+  border-color: transparent;
+}
+:root[data-style='classroom'] .chip[aria-pressed='true'] {
+  background: var(--cr-play);
+  border-color: var(--cr-ink);
+  color: var(--cr-play-ink);
+  font-weight: 700;
+  box-shadow: 0 1px 0 var(--cr-shadow);
+}
+:root[data-style='classroom'] .chip[aria-pressed='true'] .n {
+  color: var(--cr-play-ink);
+  opacity: 0.9;
+}
+
+/* 實心草綠粗框播放圓鈕 */
+:root[data-style='classroom'] .speak {
+  border-radius: 50%;
+  border: 1.75px solid var(--cr-ink);
+  background: var(--cr-play);
+  color: var(--cr-play-ink);
+  box-shadow: 0 2px 0 var(--cr-shadow);
+}
+:root[data-style='classroom'] .speak.tall {
+  border-radius: var(--radius);
+}
+:root[data-style='classroom'] .speak:hover {
+  border-color: var(--cr-ink);
+  background: var(--cr-play-hover);
+  color: var(--cr-play-ink);
+  transform: translateY(-1px);
+  box-shadow: 0 3px 0 var(--cr-shadow);
+}
+:root[data-style='classroom'] .speak:active {
+  transform: translateY(1px);
+  box-shadow: none;
+}
+:root[data-style='classroom'] .shadow-btn {
+  border: 1.75px solid var(--cr-ink);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 2px 0 var(--cr-shadow);
+}
+:root[data-style='classroom'] .field {
+  border-radius: var(--radius-pill);
+  border: 1.75px solid var(--cr-ink);
+  background: var(--surface);
+  box-shadow: 0 2px 0 var(--cr-shadow);
+}
+:root[data-style='classroom'] .text-input,
+:root[data-style='classroom'] .backup-code,
+:root[data-style='classroom'] .admin-panel input,
+:root[data-style='classroom'] .admin-panel select {
+  border: 1.75px solid var(--cr-ink);
+  background: var(--surface);
+}
+:root[data-style='classroom'] .filter {
+  border: 1.75px solid var(--cr-ink);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: 0 3px 0 var(--cr-shadow);
+}
+:root[data-style='classroom'] .filter-body {
+  border-top: 1.5px dashed var(--cr-dash);
+}
+
+/* ── 發音表、五十音、漢字表、單字卡與句型解說膠囊 ── */
+:root[data-style='classroom'] .kana-section > summary {
+  border: 1.75px solid var(--cr-ink);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  box-shadow: 0 3px 0 var(--cr-shadow);
+}
+:root[data-style='classroom'] .kana {
+  background: var(--surface);
+  border: 2px solid var(--cr-ink);
+  border-radius: 16px;
+  box-shadow: 0 3px 0 var(--cr-shadow);
+}
+:root[data-style='classroom'] .kana:hover {
+  background: var(--cr-p1);
+  border-color: var(--cr-ink);
+  transform: translateY(-2px);
+  box-shadow: 0 5px 0 var(--cr-shadow);
+}
+:root[data-style='classroom'] .kana:active {
+  transform: translateY(1px);
+  box-shadow: 0 1px 0 var(--cr-shadow);
+}
+:root[data-style='classroom'] .kana-table.is-compact .kana {
+  border-width: 1.5px;
+  border-color: var(--cr-ink);
+  box-shadow: 0 2px 0 var(--cr-shadow);
+}
+:root[data-style='classroom'] .kanji-cell.is-diff {
+  background: var(--cr-p3);
+  border-color: var(--cr-ink);
+}
+:root[data-style='classroom'] .kanji-cell[aria-pressed='true'] {
+  background: var(--cr-p1);
+  border-color: var(--accent);
+}
+:root[data-style='classroom'] .kanji-big {
+  border: 2px solid var(--cr-ink);
+  box-shadow: 0 3px 0 var(--cr-shadow);
+  background:
+    linear-gradient(to right, transparent calc(50% - 0.5px), var(--cr-dash) 50%, transparent calc(50% + 0.5px)),
+    linear-gradient(to bottom, transparent calc(50% - 0.5px), var(--cr-dash) 50%, transparent calc(50% + 0.5px)),
+    var(--surface);
+}
+:root[data-style='classroom'] .kanji-detail {
+  border: 2px solid var(--cr-ink);
+  border-left-width: 2px;
+  background: var(--surface);
+  box-shadow: var(--lift-lg);
+}
+:root[data-style='classroom'] .kanji-example,
+:root[data-style='classroom'] .gp-example,
+:root[data-style='classroom'] .rd-sentence {
+  border-top: 1.5px dashed var(--cr-dash);
+}
+:root[data-style='classroom'] .word {
+  background: var(--surface);
+  border: 2px solid var(--cr-ink);
+  border-radius: 16px;
+  box-shadow: 0 3px 0 var(--cr-shadow);
+}
+:root[data-style='classroom'] .word:hover {
+  border-color: var(--cr-ink);
+  background: var(--cr-p1);
+  transform: translateY(-1px);
+  box-shadow: 0 4px 0 var(--cr-shadow);
+}
+:root[data-style='classroom'] .tag,
+:root[data-style='classroom'] .derive {
+  border: 1.5px solid var(--cr-dash);
+  background: var(--cr-note-pill);
+  color: var(--text);
+  border-radius: var(--radius-pill);
+}
+
+/* ── 句型解說膠囊、閱讀短文、測驗斜紋進度條與奶油黃答對卡 ── */
+:root[data-style='classroom'] .note-line,
+:root[data-style='classroom'] .context {
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: var(--cr-note-pill);
+  color: var(--text);
+  padding: 10px 14px;
+}
+:root[data-style='classroom'] .full-line,
+:root[data-style='classroom'] .backup-preview,
+:root[data-style='classroom'] .backup-points {
+  border-top-color: var(--cr-dash);
+  border-top-style: dashed;
+}
+:root[data-style='classroom'] .quiz-top {
+  border-bottom-color: var(--cr-dash);
+  border-bottom-style: dashed;
+}
+:root[data-style='classroom'] .rd-pick,
+:root[data-style='classroom'] .exam-preset-card {
+  border: 2px solid var(--cr-ink);
+  background: var(--surface);
+  box-shadow: 0 3px 0 var(--cr-shadow);
+}
+:root[data-style='classroom'] .exam-preset-grid > .exam-preset-card:nth-child(3n + 1) { background: var(--cr-p1); }
+:root[data-style='classroom'] .exam-preset-grid > .exam-preset-card:nth-child(3n + 2) { background: var(--cr-p2); }
+:root[data-style='classroom'] .exam-preset-grid > .exam-preset-card:nth-child(3n + 3) { background: var(--cr-p3); }
+:root[data-style='classroom'] .rd-pick:hover,
+:root[data-style='classroom'] .exam-preset-card:hover {
+  border-color: var(--cr-ink);
+  transform: translateY(-2px);
+  box-shadow: 0 5px 0 var(--cr-shadow);
+}
+:root[data-style='classroom'] .exam-preset-card.is-selected {
+  border-color: var(--accent);
+  box-shadow: 0 3px 0 var(--cr-shadow), 0 0 0 1.5px var(--accent) inset;
+}
+:root[data-style='classroom'] .rd-lookup {
+  border: 2px solid var(--cr-ink);
+  border-left-width: 2px;
+  background: var(--surface);
+  box-shadow: 0 4px 0 var(--cr-shadow);
+}
+:root[data-style='classroom'] .bar {
+  height: 12px;
+  border: 1.75px solid var(--cr-ink);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+}
+:root[data-style='classroom'] .bar i {
+  background: repeating-linear-gradient(
+    -45deg,
+    var(--cr-play) 0 8px,
+    color-mix(in srgb, var(--cr-play) 68%, var(--surface)) 8px 16px
+  );
+}
+:root[data-style='classroom'] .opt {
+  border: 2px solid var(--cr-ink);
+  border-radius: 18px;
+  background: var(--surface);
+  box-shadow: 0 3px 0 var(--cr-shadow);
+}
+:root[data-style='classroom'] .opt:hover:not(:disabled) {
+  border-color: var(--cr-ink);
+  background: var(--cr-p1);
+  transform: translateY(-2px);
+  box-shadow: 0 5px 0 var(--cr-shadow);
+}
+:root[data-style='classroom'] .opt:active:not(:disabled) {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 var(--cr-shadow);
+}
+:root[data-style='classroom'] .opt.is-picked {
+  border-color: var(--accent);
+  background: var(--cr-correct-bg);
+}
+:root[data-style='classroom'] .opt.is-correct {
+  border-color: var(--ok);
+  background: var(--cr-correct-bg);
+  box-shadow: 0 3px 0 var(--ok);
+}
+:root[data-style='classroom'] .opt.is-wrong {
+  border-color: var(--bad);
+  background: color-mix(in srgb, var(--bad) 12%, var(--surface));
+  box-shadow: 0 3px 0 var(--bad);
+}
+:root[data-style='classroom'] .opt .key,
+:root[data-style='classroom'] .cz-word .key {
+  border: 1.5px solid var(--cr-ink);
+  border-radius: 50%;
+  background: var(--surface);
+}
+:root[data-style='classroom'] .cz-line {
+  border: 1.75px solid var(--cr-ink);
+  background: var(--cr-p1);
+}
+:root[data-style='classroom'] .cz-word,
+:root[data-style='classroom'] .tile {
+  border-radius: var(--radius-pill);
+  border: 1.75px solid var(--cr-ink);
+  background: var(--surface);
+  box-shadow: 0 3px 0 var(--cr-shadow);
+}
+:root[data-style='classroom'] .feedback {
+  border: 2px solid var(--bad);
+  border-left-width: 2px;
+  background: var(--surface);
+  box-shadow: 0 3px 0 var(--bad);
+}
+:root[data-style='classroom'] .feedback.good {
+  border-color: var(--ok);
+  background: var(--cr-correct-bg);
+  box-shadow: 0 3px 0 var(--ok);
+}
+
+/* ── 每日學習、單字簿、歷程、成就與虛線薄荷空狀態卡 ── */
+:root[data-style='classroom'] .daily-item,
+:root[data-style='classroom'] .book-list li,
+:root[data-style='classroom'] .badge-list li,
+:root[data-style='classroom'] .report-item,
+:root[data-style='classroom'] .translation,
+:root[data-style='classroom'] .issue-report,
+:root[data-style='classroom'] .shadow-panel,
+:root[data-style='classroom'] .freq-advanced,
+:root[data-style='classroom'] .admin-report-code {
+  border: 1.75px solid var(--cr-ink);
+  background: var(--surface);
+  box-shadow: 0 3px 0 var(--cr-shadow);
+}
+:root[data-style='classroom'] .badge-list li:nth-child(4n + 1) { background: var(--cr-p1); }
+:root[data-style='classroom'] .badge-list li:nth-child(4n + 2) { background: var(--cr-p2); }
+:root[data-style='classroom'] .badge-list li:nth-child(4n + 3) { background: var(--cr-p3); }
+:root[data-style='classroom'] .badge-list li:nth-child(4n + 4) { background: var(--cr-p4); }
+:root[data-style='classroom'] .empty,
+:root[data-style='classroom'] .kanji-empty,
+:root[data-style='classroom'] .rd-lookup-empty,
+:root[data-style='classroom'] .notice {
+  border: 2px dashed var(--cr-dash);
+  background: var(--cr-p1);
+  border-radius: var(--radius);
+  box-shadow: none;
+}
+:root[data-style='classroom'] .tbl {
+  border: 2px solid var(--cr-ink);
+  box-shadow: 0 3px 0 var(--cr-shadow);
+}
+:root[data-style='classroom'] .foot {
+  border-top: 1.5px dashed var(--cr-dash);
+}
+
+/* ── 降低特效時停用日系教室位移動作，保留靜態點點紙與粉彩分格 ── */
+:root[data-style='classroom'][data-reduced-effects='true'] a.entry:hover,
+:root[data-style='classroom'][data-reduced-effects='true'] a.entry:active,
+:root[data-style='classroom'][data-reduced-effects='true'] .btn:hover,
+:root[data-style='classroom'][data-reduced-effects='true'] .btn:active,
+:root[data-style='classroom'][data-reduced-effects='true'] .opt:hover:not(:disabled),
+:root[data-style='classroom'][data-reduced-effects='true'] .opt:active:not(:disabled),
+:root[data-style='classroom'][data-reduced-effects='true'] .kana:hover,
+:root[data-style='classroom'][data-reduced-effects='true'] .kana:active,
+:root[data-style='classroom'][data-reduced-effects='true'] .speak:hover,
+:root[data-style='classroom'][data-reduced-effects='true'] .word:hover,
+:root[data-style='classroom'][data-reduced-effects='true'] .rd-pick:hover,
+:root[data-style='classroom'][data-reduced-effects='true'] .exam-preset-card:hover {
   transform: none;
 }
 

@@ -42,6 +42,10 @@ function apply() {
   if (freqNote) {
     freqNote.textContent = `${freqState.quizFreqPreset === 'custom' ? '自訂倍率：' : ''}${frequencySummary(freqState)}`;
   }
+  const paletteOverrideNote = panel?.querySelector?.('[data-palette-override-note]');
+  if (paletteOverrideNote) {
+    paletteOverrideNote.hidden = state.style !== 'classroom';
+  }
   syncSystemEffects();
   window.dispatchEvent(new Event(APPEARANCE_EVENT));
 }
@@ -103,8 +107,8 @@ export function appearanceHtml() {
       </div></fieldset>
       <fieldset><legend>主題風格（${PALETTES.length} 款）</legend><div class="appearance-grid">
         ${PALETTES.map((p) => `<label class="appearance-choice"><input type="radio" name="appearance-palette" data-appearance="palette" value="${p.value}"><span class="appearance-preview palette-${p.value}" aria-hidden="true"></span><span class="appearance-title">${p.label}${p.badge ? `<span class="appearance-tag">${p.badge}</span>` : ''}</span><small>${p.note}</small></label>`).join('')}
-      </div></fieldset>
-      <fieldset><legend>介面質感（4 款）</legend><div class="appearance-grid">
+      </div><p class="appearance-note" data-palette-override-note hidden>目前已啟用「日系教室」專屬同步配色（仍可切換上方深／淺模式）；切換其他介面質感即可恢復套用上方 4 款主題色。</p></fieldset>
+      <fieldset><legend>介面質感（${STYLES.length} 款）</legend><div class="appearance-grid">
         ${STYLES.map((s) => `<label class="appearance-choice"><input type="radio" name="appearance-style" data-appearance="style" value="${s.value}"><span class="appearance-preview preview-style-${s.value}" aria-hidden="true"></span><span class="appearance-title">${s.label}${s.badge ? `<span class="appearance-tag">${s.badge}</span>` : ''}</span><small>${s.note}</small></label>`).join('')}
       </div></fieldset>
       <fieldset><legend>背景氛圍</legend><div class="appearance-grid backgrounds">

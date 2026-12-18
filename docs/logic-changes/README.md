@@ -63,6 +63,7 @@
 | 2026-12-09 | [001 新增 4 款雙強調色 Beta 主題](2026-12-09-001-dual-accent-beta-palettes.md) | 畫面／外觀／主題系統 | 已發布 Workers（2026-12-09，Version d3ac43bf）；未合併 main |
 | 2026-12-09 | [002 OK JLPT 模擬檢定流程、英日文口說關卡（含 Workers AI Whisper 備援）與松針薄荷主題](2026-12-09-002-jlpt-exam-speaking-mint.md) | 功能／外觀／平台 API | 已發布 Workers（2026-12-09，Version a804d01d）；未合併 main |
 | 2026-12-18 | [001 精簡四款主題色、重設計出題頻率元件與日系月台多色分格](2026-12-18-001-palette-trim-freq-ui-notebook-stripes.md) | 畫面／外觀／主題系統 | 已發布 Workers（2026-12-18，Version f1b6eb31）；未合併 main |
+| 2026-12-18 | [002 新增「日系教室（同步配色）」獨立介面風格](2026-12-18-002-japanese-classroom-style.md) | 畫面／外觀／主題系統 | 已發布 Workers（2026-12-18，Version 0c9800c5）；未合併 main |
 
 每新增一筆就追加一列；修復或反轉舊邏輯，也要連回原紀錄。相同日期以三碼流水號區分，不重複使用檔名。
 

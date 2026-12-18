@@ -12,6 +12,6 @@
   data.theme = stored?.theme === 'light' ? 'light' : 'dark';
   data.palette = ['classic', 'mono', 'violet', 'mint'].includes(stored?.palette) ? stored.palette : 'classic';
   data.background = ['plain', 'aurora', 'dust'].includes(stored?.background) ? stored.background : 'aurora';
-  data.style = ['modern', 'soft', 'editorial', 'notebook'].includes(stored?.style) ? stored.style : 'modern';
+  data.style = ['modern', 'soft', 'editorial', 'notebook', 'classroom'].includes(stored?.style) ? stored.style : 'modern';
   data.reducedEffects = String(stored?.reducedEffects === true);
 })();
