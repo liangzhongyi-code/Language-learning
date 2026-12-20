@@ -17,7 +17,6 @@ export const STYLES = [
   { value: 'soft', label: '溫潤圓角', note: '柔和立體' },
   { value: 'editorial', label: '極簡紙本', note: '襯線閱讀' },
   { value: 'notebook', label: '日系筆記', note: '彩條分格', badge: '測試中' },
-  { value: 'classroom', label: '日系教室', note: '粉彩點點紙', badge: '同步配色' },
 ];
 
 export function normalizeAppearance(value) {

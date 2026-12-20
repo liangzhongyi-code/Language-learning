@@ -399,26 +399,6 @@ test('每套外觀配色的深淺內文、主按鈕與控制項邊界都有足�
         assert.ok(contrast(c['--border-strong'], c[bg]) >= 3, `${theme}/${palette}: 控制項 on ${bg}`);
       }
     }
-    const classroom = {
-      ...themeColors(),
-      ...(theme === 'light' ? themeColors(":root[data-theme='light'] {") : {}),
-      ...themeColors(":root[data-palette][data-style='classroom'] {"),
-      ...(theme === 'light' ? themeColors(":root[data-theme='light'][data-palette][data-style='classroom'] {") : {}),
-    };
-    for (const fg of ['--text', '--dim', '--mute', '--accent', '--ok', '--bad', '--warn']) {
-      for (const bg of ['--bg', '--surface', '--surface-2', '--surface-3']) {
-        assert.ok(contrast(classroom[fg], classroom[bg]) >= 4.5, `${theme}/classroom: ${fg} on ${bg}`);
-      }
-    }
-    for (const fg of ['--text', '--dim']) {
-      for (const bg of ['--cr-p1', '--cr-p2', '--cr-p3', '--cr-p4', '--cr-p5']) {
-        assert.ok(contrast(classroom[fg], classroom[bg]) >= 4.5, `${theme}/classroom: ${fg} on ${bg}`);
-      }
-    }
-    assert.ok(contrast(classroom['--accent-ink'], classroom['--accent']) >= 4.5, `${theme}/classroom: 主按鈕`);
-    for (const bg of ['--bg', '--surface', '--surface-2']) {
-      assert.ok(contrast(classroom['--border-strong'], classroom[bg]) >= 3, `${theme}/classroom: 控制項 on ${bg}`);
-    }
   }
 });
 
