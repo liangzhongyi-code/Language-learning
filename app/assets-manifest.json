@@ -7,7 +7,7 @@
     "ja/index.html", "ja/guide.html", "ja/daily.html", "ja/kana.html", "ja/kanji.html", "ja/vocabulary.html", "ja/grammar.html", "ja/reading.html",
     "ja/quiz.html", "ja/exam.html", "ja/practice.html", "ja/speaking.html", "ja/library.html", "ja/history.html"
   ],
-  "directories": ["assets/css", "assets/js"],
+  "directories": ["assets/css", "assets/icons", "assets/js"],
   "files": ["CREDITS.md"],
   "allowedExtensions": [".html", ".css", ".js", ".md", ".svg", ".png", ".ico", ".woff2"]
 }

@@ -185,7 +185,7 @@ export function renderNav() {
   const html = `
     <header class="topbar">
       <div class="topbar-in">
-        <a class="home" href="${pageHref('../', 'index.html', cloud)}">語言學習</a>
+        <a class="home" href="${pageHref('../', 'index.html', cloud)}"><img class="brand-logo" src="../assets/icons/favicon.svg" alt="" width="24" height="24" aria-hidden="true"><span>語言學習</span></a>
         <nav class="tabs" aria-label="${esc(LANG_LABEL[lang])}學習項目">${tabs}</nav>
         <div class="topbar-right">
           ${appearanceHtml()}
@@ -212,7 +212,7 @@ export function renderRootNav(currentKey, { account = true } = {}) {
   const html = `
     <header class="topbar">
       <div class="topbar-in">
-        <a class="home" href="${pageHref('./', 'index.html', cloud)}">語言學習</a>
+        <a class="home" href="${pageHref('./', 'index.html', cloud)}"><img class="brand-logo" src="./assets/icons/favicon.svg" alt="" width="24" height="24" aria-hidden="true"><span>語言學習</span></a>
         <nav class="tabs" aria-label="語言">
           <a href="${pageHref('./en/', 'index.html', cloud)}">英文</a>
           <a href="${pageHref('./ja/', 'index.html', cloud)}">日文</a>

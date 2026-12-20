@@ -468,13 +468,19 @@ test('core 層不得 import ui 層', () => {
 
 /* ── 頁面樣板一致性 ─────────────────────────────────────────── */
 
-test('每個頁面都有 charset、viewport 與 theme.css', () => {
+test('每個頁面都有 charset、viewport、theme.css 與頁籤圖示', () => {
+  for (const icon of ['assets/icons/favicon.svg', 'assets/icons/favicon-32.png', 'assets/icons/apple-touch-icon.png']) {
+    assert.ok(existsSync(join(ROOT, icon)), `缺少圖示資產：${icon}`);
+  }
   for (const file of htmlFiles) {
     const src = readFileSync(file, 'utf8');
     const name = rel(file);
     assert.match(src, /<meta charset="utf-8">/i, `${name} 缺 charset`);
     assert.match(src, /name="viewport"/i, `${name} 缺 viewport`);
     assert.match(src, /assets\/css\/theme\.css/, `${name} 沒有載入 theme.css`);
+    assert.match(src, /assets\/icons\/favicon\.svg/, `${name} 沒有載入 SVG favicon`);
+    assert.match(src, /assets\/icons\/favicon-32\.png/, `${name} 沒有載入 PNG favicon`);
+    assert.match(src, /assets\/icons\/apple-touch-icon\.png/, `${name} 沒有載入 apple-touch-icon`);
     assert.match(src, /<html lang="zh-Hant">/, `${name} 缺 lang 屬性`);
   }
 });
