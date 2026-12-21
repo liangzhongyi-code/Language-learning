@@ -1,0 +1,721 @@
+/**
+ * 版型樣式：大廳月台路線卡 + 語言首頁非對稱 Bento
+ * 適用頁面：index.html、ja/index.html、en/index.html
+ */
+
+/* ══════════════════════════════════════════════════════════
+   大廳：1 番線語言學習月台
+   ══════════════════════════════════════════════════════════ */
+.platform-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 4px 0 18px;
+}
+
+.platform-badge {
+  background: var(--ink);
+  color: var(--accent-ink);
+  font-size: 13px;
+  font-weight: 800;
+  padding: 4px 12px;
+  border-radius: 8px;
+  white-space: nowrap;
+}
+
+.platform-title {
+  font-size: 15.5px;
+  font-weight: 900;
+  color: var(--ink);
+  white-space: nowrap;
+}
+
+.platform-rule {
+  flex: 1;
+  border-top: 2px dashed var(--border-dash);
+  min-width: 24px;
+}
+
+.lobby-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+  margin-bottom: 24px;
+}
+
+.line-card {
+  display: block;
+  background: var(--surface);
+  border: 2.5px solid var(--border-strong);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-md);
+  overflow: hidden;
+  text-decoration: none;
+  color: var(--ink);
+  transition: transform var(--t-fast), box-shadow var(--t-fast);
+}
+
+.line-card:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-xl);
+}
+
+.line-card:active {
+  transform: translateY(2px);
+  box-shadow: none;
+}
+
+.line-stripe {
+  height: 10px;
+  border-bottom: 2px solid var(--border-strong);
+}
+
+.line-card.is-ja .line-stripe {
+  background: var(--line-ja);
+}
+
+.line-card.is-en .line-stripe {
+  background: var(--line-en);
+}
+
+.line-body {
+  padding: 18px 20px 20px;
+}
+
+.line-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.line-identity {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+}
+
+.line-icon {
+  width: 52px;
+  height: 52px;
+  border-radius: 14px;
+  border: 2px solid var(--border-strong);
+  display: grid;
+  place-items: center;
+  font-size: 24px;
+  font-weight: 900;
+  flex-shrink: 0;
+  color: var(--ink);
+}
+
+.line-card.is-ja .line-icon {
+  background: var(--pastel-mint);
+}
+
+.line-card.is-en .line-icon {
+  background: var(--pastel-sky);
+}
+
+.line-code {
+  display: inline-block;
+  font-size: 11.5px;
+  font-weight: 800;
+  padding: 1px 8px;
+  border: 1.5px solid var(--border-strong);
+  border-radius: 6px;
+  margin-right: 6px;
+  background: var(--surface);
+}
+
+.line-en-sub {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--mute);
+}
+
+.line-name {
+  margin: 4px 0 0;
+  font-size: 22px;
+  font-weight: 900;
+  color: var(--ink);
+}
+
+.line-arrow {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: 2px solid var(--border-strong);
+  color: var(--accent-ink);
+  display: grid;
+  place-items: center;
+  font-size: 16px;
+  font-weight: 900;
+  flex-shrink: 0;
+}
+
+.line-card.is-ja .line-arrow {
+  background: var(--line-ja);
+}
+
+.line-card.is-en .line-arrow {
+  background: var(--line-en);
+}
+
+.line-desc {
+  margin: 0 0 12px;
+  font-size: 14px;
+  color: var(--dim);
+  line-height: 1.65;
+}
+
+.line-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.line-tag {
+  font-size: 12px;
+  font-weight: 700;
+  padding: 3px 10px;
+  border-radius: var(--radius-pill);
+  border: 1.5px solid var(--line-ja-tag-bd);
+  background: var(--line-ja-tag-bg);
+  color: var(--dim);
+}
+
+.line-card.is-en .line-tag {
+  border-color: var(--line-en-tag-bd);
+  background: var(--line-en-tag-bg);
+}
+
+/* 大廳特色介紹小卡 */
+.hero-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+  width: 100%;
+}
+
+.hero-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 11px;
+  border-radius: var(--radius-pill);
+  background: var(--pastel-mint);
+  border: 1.5px solid var(--border-strong);
+  color: var(--ink);
+  font-size: 12.5px;
+  font-weight: 700;
+}
+
+.grid-cards {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.entry.is-static {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 18px;
+  background: var(--surface);
+  border: 2px solid var(--border-strong);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+}
+
+.entry.is-static:nth-child(1) {
+  background: var(--pastel-mint);
+}
+
+.entry.is-static:nth-child(2) {
+  background: var(--pastel-butter);
+}
+
+.entry.is-static:nth-child(3) {
+  background: var(--pastel-sky);
+}
+
+.entry.is-static .icon {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  background: var(--surface);
+  border: 2px solid var(--border-strong);
+  display: grid;
+  place-items: center;
+  color: var(--ink);
+}
+
+.entry.is-static h3 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 900;
+}
+
+.entry.is-static p {
+  margin: 0;
+  font-size: 13.5px;
+  color: var(--dim);
+  line-height: 1.6;
+}
+
+/* ══════════════════════════════════════════════════════════
+   語言首頁：非對稱 Bento（左側今日一詞 ＋ 右側歡迎數據與 4 欄馬卡龍卡）
+   ══════════════════════════════════════════════════════════ */
+.home-bento {
+  display: grid;
+  grid-template-columns: 310px minmax(0, 1fr);
+  gap: 18px;
+  align-items: stretch;
+}
+
+/* 左側：今日一詞田字格大字卡 */
+.wotd-card {
+  position: relative;
+  width: 100%;
+  min-height: 340px;
+  background: var(--surface);
+  border: 2.5px solid var(--border-strong);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-lg);
+  padding: 20px 20px 18px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: center;
+  text-align: center;
+  cursor: pointer;
+  overflow: hidden;
+  transition: transform var(--t-fast), box-shadow var(--t-fast);
+}
+
+.wotd-card::before,
+.wotd-card::after {
+  content: '';
+  position: absolute;
+  background: var(--wotd-cross);
+  pointer-events: none;
+}
+
+.wotd-card::before {
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 1px;
+}
+
+.wotd-card::after {
+  left: 0;
+  right: 0;
+  top: 47%;
+  height: 1px;
+}
+
+.wotd-card:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-xl);
+}
+
+.wotd-badge {
+  position: relative;
+  z-index: 1;
+  align-self: flex-start;
+  background: var(--accent-soft);
+  border: 1.5px solid var(--border-strong);
+  border-radius: var(--radius-pill);
+  padding: 2px 11px;
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--ink);
+}
+
+.wotd-main {
+  position: relative;
+  z-index: 1;
+  padding: 24px 0 20px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  max-width: 100%;
+}
+
+.wotd-word {
+  font-size: clamp(36px, 4.4vw, 58px);
+  font-weight: 900;
+  line-height: 1.15;
+  letter-spacing: 0.03em;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+.wotd-reading {
+  display: inline-block;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-size: 15px;
+  font-weight: 800;
+  padding: 4px 16px;
+  border-radius: var(--radius-pill);
+  letter-spacing: 0.04em;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.wotd-meaning {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--dim);
+}
+
+.wotd-foot {
+  position: relative;
+  z-index: 1;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--mute);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* 右側：歡迎數據橫卡 ＋ 4 欄馬卡龍粉彩印章功能卡 */
+.home-right {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+.hero-strip {
+  background: var(--surface);
+  border: 2.5px solid var(--border-strong);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-md);
+  padding: 18px 20px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.hero-copy {
+  flex: 1 1 260px;
+  min-width: 0;
+}
+
+.hero-copy h1 {
+  margin: 0 0 12px;
+  font-size: 22px;
+  font-weight: 900;
+  line-height: 1.38;
+  color: var(--ink);
+}
+
+.hero-copy h1 mark {
+  background: linear-gradient(transparent 60%, var(--mark-hl) 60%, var(--mark-hl) 95%, transparent 95%);
+  color: inherit;
+  padding: 0 3px;
+}
+
+.hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.today-inline-mount {
+  margin-top: 10px;
+}
+
+.today-card {
+  padding: 12px 14px;
+  background: var(--surface-2);
+  border: 2px solid var(--border-strong);
+  border-radius: var(--radius);
+  box-shadow: none;
+}
+
+.today-card .daily-summary {
+  margin: 3px 0 0;
+  font-size: 13.5px;
+  color: var(--dim);
+}
+
+.today-card .daily-summary b {
+  color: var(--accent);
+}
+
+.hero-stats-slot {
+  flex: 1 1 310px;
+  min-width: 0;
+}
+
+.mini-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.mini-stat {
+  border: 2px solid var(--border-strong);
+  border-radius: 14px;
+  box-shadow: var(--shadow-sm);
+  padding: 10px 12px;
+  text-align: left;
+  min-width: 0;
+}
+
+.mini-stat.is-peach {
+  background: var(--pastel-peach);
+}
+
+.mini-stat.is-mint {
+  background: var(--pastel-mint);
+}
+
+.mini-stat.is-butter {
+  background: var(--pastel-butter);
+}
+
+.mini-stat.is-sky {
+  background: var(--pastel-sky);
+}
+
+.mini-stat .num {
+  font-size: 20px;
+  font-weight: 900;
+  line-height: 1.15;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.mini-stat .num small {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--dim);
+}
+
+.mini-stat .lbl {
+  font-size: 12px;
+  color: var(--dim);
+  margin-top: 3px;
+  font-weight: 700;
+}
+
+.hero-stats-foot {
+  margin-top: 8px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.hero-stats-foot .stats-due {
+  margin: 0;
+  font-size: 12.5px;
+}
+
+/* 4 欄馬卡龍粉彩印章功能卡 */
+.feature-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.feature-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  border: 2.5px solid var(--border-strong);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-md);
+  padding: 16px 15px 18px;
+  text-decoration: none;
+  color: var(--ink);
+  text-align: left;
+  transition: transform var(--t-fast), box-shadow var(--t-fast);
+}
+
+.feature-card:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-xl);
+}
+
+.feature-card:active {
+  transform: translateY(2px);
+  box-shadow: none;
+}
+
+.feature-card.span-2 {
+  grid-column: span 2;
+}
+
+.feature-card.c-mint {
+  background: var(--pastel-mint);
+}
+
+.feature-card.c-sky {
+  background: var(--pastel-sky);
+}
+
+.feature-card.c-butter {
+  background: var(--pastel-butter);
+}
+
+.feature-card.c-peach {
+  background: var(--pastel-peach);
+}
+
+.feature-card.c-lavender {
+  background: var(--pastel-lavender);
+}
+
+.feature-card.c-rose {
+  background: var(--pastel-rose);
+}
+
+.feature-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.seal {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--surface);
+  border: 2px solid var(--border-strong);
+  display: grid;
+  place-items: center;
+  font-size: 15.5px;
+  font-weight: 900;
+  color: var(--ink);
+  flex-shrink: 0;
+}
+
+.feature-card h3 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 900;
+  color: var(--ink);
+}
+
+.feature-card p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--dim);
+}
+
+/* 次要進階入口小列 */
+.sub-module-row {
+  margin-top: 24px;
+}
+
+.compact-links {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.compact-link {
+  background: var(--surface);
+  border: 2px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-sm);
+  padding: 12px 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  text-decoration: none;
+  color: var(--ink);
+  transition: transform var(--t-fast), box-shadow var(--t-fast), background var(--t-fast);
+}
+
+.compact-link:hover {
+  background: var(--accent-soft);
+  transform: translateY(-1px);
+  box-shadow: var(--shadow-md);
+}
+
+.compact-link strong {
+  display: block;
+  font-size: 14.5px;
+  font-weight: 800;
+}
+
+.compact-link span {
+  display: block;
+  font-size: 12px;
+  color: var(--dim);
+}
+
+.compact-link-arrow {
+  font-size: 15px;
+  font-weight: 900;
+  color: var(--accent);
+  flex-shrink: 0;
+}
+
+@media (max-width: 1020px) {
+  .home-bento {
+    grid-template-columns: 1fr;
+  }
+  .wotd-card {
+    min-height: 0;
+    flex-direction: row;
+    flex-wrap: wrap;
+    text-align: left;
+    padding: 18px 20px;
+    gap: 12px 20px;
+  }
+  .wotd-main {
+    padding: 4px 0;
+    align-items: flex-start;
+  }
+  .feature-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .compact-links {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .lobby-grid {
+    grid-template-columns: 1fr;
+  }
+  .grid-cards {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 640px) {
+  .feature-grid {
+    grid-template-columns: 1fr;
+  }
+  .feature-card.span-2 {
+    grid-column: span 1;
+  }
+  .compact-links {
+    grid-template-columns: 1fr;
+  }
+  .mini-stats {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+  }
+  .mini-stat {
+    padding: 8px 9px;
+  }
+  .mini-stat .num {
+    font-size: 17px;
+  }
+}

@@ -71,7 +71,7 @@ export async function run() {
     console.log(`  H02 已檢查 ${paths.length} 個非網站路徑，全部 404`);
 
     /* 對照組：網站本身仍可取得，避免「全部 404」是因為 Worker 根本沒提供靜態資源 */
-    for (const path of ['/', '/en/', '/assets/css/theme.css']) {
+    for (const path of ['/', '/en/', '/assets/css/tokens.css', '/assets/css/base.css']) {
       assert.equal((await finalResponse(local, path)).status, 200, `${path} 應為 200`);
     }
   } finally {

@@ -56,40 +56,80 @@
 <link rel="modulepreload" href="./assets/js/core/jlpt-mondai.js">
 <!-- /build-preload -->
 <script src="./assets/js/ui/theme-boot.js"></script>
-<link rel="stylesheet" href="./assets/css/theme.css">
+<link rel="stylesheet" href="./assets/css/tokens.css">
+<link rel="stylesheet" href="./assets/css/base.css">
+<link rel="stylesheet" href="./assets/css/layout-home.css">
 </head>
 <body data-page="root">
 
 <main class="wrap">
   <div class="page-head">
     <h1>語言學習</h1>
-    <p>字母發音、單字、句型拆解，以及中翻外 / 外翻中的選題練習。<br>
-       免註冊、不連線、題庫全部寫在前端。</p>
+    <p>字母發音、單字、句型拆解，以及中翻外 / 外翻中的選題與口說練習。免註冊、純前端可離線。</p>
     <div class="hero-badges" aria-label="網站特色">
       <span class="hero-badge">純前端離線</span>
       <span class="hero-badge">免註冊即學</span>
-      <span class="hero-badge">4 款主題 × 4 種風格</span>
+      <span class="hero-badge">日系教室版面</span>
       <span class="hero-badge">選用雲端同步</span>
     </div>
   </div>
 
-  <div class="grid-cards is-hero">
-    <!--
-      不要用 🇬🇧 🇯🇵 這類國旗 emoji：Windows 沒有 regional indicator 的字型，
-      會直接渲染成 "GB" "JP" 兩個字母，看起來像壞掉。
-      改用該語言的文字本身，任何平台都顯示得出來，語意也更貼切。
-    -->
-    <a class="entry is-portal" href="./en/index.html">
-      <div class="icon">Aa</div>
-      <h3>英文</h3>
-      <p>26 個字母與音標，加上日常單字與句型</p>
-      <span class="portal-meta">發音 · 單字 · 文法 · 測驗 · 練習</span>
+  <div class="platform-head">
+    <span class="platform-badge">1 番線</span>
+    <strong class="platform-title">語言學習月台 · 2 條路線</strong>
+    <div class="platform-rule"></div>
+  </div>
+
+  <div class="lobby-grid">
+    <a class="line-card is-ja" href="./ja/index.html">
+      <div class="line-stripe"></div>
+      <div class="line-body">
+        <div class="line-top">
+          <div class="line-identity">
+            <div class="line-icon">あ</div>
+            <div>
+              <span class="line-code">LL01</span><span class="line-en-sub">Japanese</span>
+              <h2 class="line-name">日文教室線</h2>
+            </div>
+          </div>
+          <span class="line-arrow" aria-hidden="true">→</span>
+        </div>
+        <p class="line-desc">104 個假名（清音、濁音、半濁音、拗音）、N5～N1 常用單字、語序文法拆解、短文閱讀與 JLPT 模擬檢定。</p>
+        <div class="line-tags">
+          <span class="line-tag">五十音</span>
+          <span class="line-tag">漢字</span>
+          <span class="line-tag">單字</span>
+          <span class="line-tag">文法</span>
+          <span class="line-tag">閱讀</span>
+          <span class="line-tag">JLPT 檢定</span>
+          <span class="line-tag">口說</span>
+        </div>
+      </div>
     </a>
-    <a class="entry is-portal" href="./ja/index.html">
-      <div class="icon">あ</div>
-      <h3>日文</h3>
-      <p>104 個假名（清音、濁音、半濁音、拗音），加上日常單字與句型</p>
-      <span class="portal-meta">五十音 · 漢字 · 文法 · 閱讀 · JLPT</span>
+
+    <a class="line-card is-en" href="./en/index.html">
+      <div class="line-stripe"></div>
+      <div class="line-body">
+        <div class="line-top">
+          <div class="line-identity">
+            <div class="line-icon">Aa</div>
+            <div>
+              <span class="line-code">LL02</span><span class="line-en-sub">English</span>
+              <h2 class="line-name">英文教室線</h2>
+            </div>
+          </div>
+          <span class="line-arrow" aria-hidden="true">→</span>
+        </div>
+        <p class="line-desc">26 個字母與 IPA 音標、日常高頻單字、中英語序句型拆解、雙向選題、拼寫聽寫與開口跟讀練習。</p>
+        <div class="line-tags">
+          <span class="line-tag">字母發音</span>
+          <span class="line-tag">單字</span>
+          <span class="line-tag">文法</span>
+          <span class="line-tag">測驗</span>
+          <span class="line-tag">輸入練習</span>
+          <span class="line-tag">口說</span>
+        </div>
+      </div>
     </a>
   </div>
 
@@ -110,8 +150,8 @@
     </div>
     <div class="entry is-static">
       <div class="icon"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5"/></svg></div>
-      <h3>選題練習</h3>
-      <p>雙向出題，每局結束顯示錯在哪、正解是什麼，並累計答對率。</p>
+      <h3>選題與口說練習</h3>
+      <p>雙向出題、模擬檢定與開口跟讀，每局結束顯示錯在哪、正解是什麼，並累計答對率。</p>
     </div>
   </div>
 

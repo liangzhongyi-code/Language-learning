@@ -41,7 +41,7 @@ test('H03 本機 Worker：頁面由靜態資源回應，/api 由 Worker 回應�
     const page = await local.fetch('/');
     assert.equal(page.status, 200);
     assert.match(page.headers.get('content-type'), /text\/html/);
-    const css = await local.fetch('/assets/css/theme.css');
+    const css = await local.fetch('/assets/css/tokens.css');
     assert.equal(css.status, 200);
     assert.equal(css.headers.get('cache-control'), 'public, max-age=600, stale-while-revalidate=86400');
     const data = await local.fetch('/assets/js/data/catalog/meta.js');

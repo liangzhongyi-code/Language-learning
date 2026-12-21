@@ -21,11 +21,11 @@ export const PREFS_CHANGED_EVENT = 'lang-learn:prefs-changed';
 
 const DEFAULTS = {
   /**
-   * 全站顯示模式：dark / light。預設延續原本的深色介面。
+   * 全站已統一為純淺色日系教室風；保留既有鍵名以相容歷史 v1/v2 備份匯入。
    */
-  theme: 'dark',
+  theme: 'light',
   palette: 'classic',
-  background: 'aurora',
+  background: 'plain',
   style: 'modern',
   reducedEffects: false,
   /* 文法頁的兩排連接線 */

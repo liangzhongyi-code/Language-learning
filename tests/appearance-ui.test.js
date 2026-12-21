@@ -6,8 +6,7 @@ import { PALETTES, BACKGROUNDS, STYLES, normalizeAppearance } from '../assets/js
 import { FREQUENCY_PRESETS, normalizeQuizFrequency, frequencySummary } from '../assets/js/core/quiz-frequency.js';
 
 /**
- * 執行真實 prefs 與外觀模組，僅用小型 DOM／儲存替身測跨模組事件。
- * 版面、原生 details 與鍵盤行為另外在瀏覽器驗證。
+ * 執行真實 prefs、appearance 與 nav 模組，僅用小型 DOM／儲存替身測跨模組事件。
  */
 function harness(initial = {}, fail = false, navEntry = null, { mode = 'off', anchors = [] } = {}) {
   let blocked = fail;
@@ -16,10 +15,6 @@ function harness(initial = {}, fail = false, navEntry = null, { mode = 'off', an
   const listeners = new Map();
   const docListeners = new Map();
   const controls = [
-    ...['dark', 'light'].map((value) => ({ type: 'radio', value, dataset: { appearance: 'theme' } })),
-    ...PALETTES.map(({ value }) => ({ type: 'radio', value, dataset: { appearance: 'palette' } })),
-    ...BACKGROUNDS.map(({ value }) => ({ type: 'radio', value, dataset: { appearance: 'background' } })),
-    ...STYLES.map(({ value }) => ({ type: 'radio', value, dataset: { appearance: 'style' } })),
     { type: 'checkbox', dataset: { appearance: 'reducedEffects' } },
   ];
   const status = { textContent: '' };
@@ -56,7 +51,6 @@ function harness(initial = {}, fail = false, navEntry = null, { mode = 'off', an
   };
   const strip = (path) => readFileSync(new URL(path, import.meta.url), 'utf8').replace(/^import .+;\r?\n/gm, '').replace(/\bexport /g, '');
   const code = strip('../assets/js/ui/prefs.js') + '\n' + strip('../assets/js/ui/appearance.js') + '\n' + strip('../assets/js/ui/nav.js');
-  /* 搬家提示另有瀏覽器套件 cloud-gate；這裡只記錄導覽列有沒有用正確的位置與相對前綴呼叫它 */
   const banners = [];
   const renderLegacyBanner = (anchor, base) => { banners.push({ anchor, base }); return null; };
   const api = vm.runInNewContext(code + '\n({setAppearance, setQuizFrequency, bindAppearance, renderNav, renderRootNav, canonicalCloudHref});',
@@ -67,23 +61,24 @@ function harness(initial = {}, fail = false, navEntry = null, { mode = 'off', an
   return { ...api, banners, docListeners, values, key, window, document, controls, status, systemNote, media, panel, content, change: (input) => panelListeners.get('change')({ target: input }), toggle: () => panelListeners.get('toggle')(), allowStorage() { blocked = false; } };
 }
 
-test('根頁與語言內頁只有外觀入口，且可直接切換並保存深淺模式與測試中風格', () => {
+test('根頁與語言內頁提供單排導覽列與設定面板，且不輸出舊深淺／多色票選項', () => {
   for (const navEntry of ['renderNav', 'renderRootNav']) {
     const h = harness({}, false, navEntry);
     assert.equal((h.document.body.html.match(/data-appearance-panel/g) || []).length, 1);
     assert.doesNotMatch(h.document.body.html, /data-theme-toggle/);
-    assert.match(h.document.body.html, /value="notebook"[\s\S]*日系筆記<span class="appearance-tag">測試中<\/span>/);
-    assert.equal(h.document.documentElement.dataset.style, 'modern');
-    for (const theme of ['light', 'dark']) {
-      h.change(h.controls.find((c) => c.dataset.appearance === 'theme' && c.value === theme));
-      assert.equal(h.document.documentElement.dataset.theme, theme);
-      assert.equal(JSON.parse(h.values.get(h.key)).theme, theme);
-      assert.equal(h.controls.find((c) => c.value === theme).checked, true);
-    }
-    h.change(h.controls.find((c) => c.dataset.appearance === 'style' && c.value === 'notebook'));
-    assert.equal(h.document.documentElement.dataset.style, 'notebook');
-    assert.equal(JSON.parse(h.values.get(h.key)).style, 'notebook');
+    assert.doesNotMatch(h.document.body.html, /data-appearance="theme"/);
+    assert.doesNotMatch(h.document.body.html, /data-appearance="palette"/);
+    assert.match(h.document.body.html, /data-appearance="reducedEffects"/);
+    assert.equal(h.document.documentElement.dataset.reducedEffects, 'false');
+    const reduced = h.controls.find((c) => c.dataset.appearance === 'reducedEffects');
+    reduced.checked = true;
+    h.change(reduced);
+    assert.equal(h.document.documentElement.dataset.reducedEffects, 'true');
+    assert.equal(JSON.parse(h.values.get(h.key)).reducedEffects, true);
   }
+  const jaNav = harness({}, false, 'renderNav');
+  assert.match(jaNav.document.body.html, /class="nav-more"/);
+  assert.match(jaNav.document.body.html, /class="nav-more-menu"/);
 });
 
 test('H06 兩種導覽列都在導覽列後接上搬家提示，站內連結用本頁的相對前綴', () => {
@@ -94,54 +89,39 @@ test('H06 兩種導覽列都在導覽列後接上搬家提示，站內連結用�
   }
 });
 
-test('外觀設定寫入同一份 prefs，且保留漢字與學習設定', () => {
+test('設定變更寫入同一份 prefs，且保留漢字與學習設定', () => {
   const h = harness({ kanjiMode: 'kana', grammarLines: false });
-  h.setAppearance('palette', 'mint');
-  h.setAppearance('background', 'dust');
-  h.setAppearance('style', 'editorial');
-  h.setAppearance('theme', 'light');
+  h.setAppearance('reducedEffects', true);
   const prefs = JSON.parse(h.values.get(h.key));
   assert.equal(prefs.kanjiMode, 'kana');
   assert.equal(prefs.grammarLines, false);
-  assert.equal(prefs.palette, 'mint');
-  assert.equal(prefs.background, 'dust');
-  assert.equal(prefs.style, 'editorial');
-  assert.equal(h.document.documentElement.dataset.style, 'editorial');
-  assert.equal(h.document.documentElement.dataset.theme, 'light');
-  assert.equal(h.controls.find((c) => c.value === 'mint').checked, true);
-  assert.equal(h.controls.find((c) => c.value === 'editorial').checked, true);
+  assert.equal(prefs.reducedEffects, true);
+  assert.equal(h.document.documentElement.dataset.reducedEffects, 'true');
   assert.match(h.status.textContent, /已套用並儲存/);
 });
 
-test('儲存被拒絕後連續更換外觀仍保留本頁狀態，並明確提醒', () => {
+test('儲存被拒絕後切換設定仍保留本頁狀態並明確提醒', () => {
   const h = harness({}, true);
-  h.setAppearance('palette', 'violet');
-  h.setAppearance('background', 'dust');
-  h.setAppearance('theme', 'light');
-  assert.equal(h.document.documentElement.dataset.palette, 'violet');
-  assert.equal(h.document.documentElement.dataset.background, 'dust');
-  assert.equal(h.document.documentElement.dataset.theme, 'light');
-  assert.match(h.status.textContent, /無法保存/);
-  h.setAppearance('theme', 'dark');
-  assert.match(h.status.textContent, /無法保存/, '切回預設值不代表寫入成功');
-  h.allowStorage();
   h.setAppearance('reducedEffects', true);
+  assert.equal(h.document.documentElement.dataset.reducedEffects, 'true');
+  assert.match(h.status.textContent, /無法保存/);
+  h.allowStorage();
+  h.setAppearance('reducedEffects', false);
   const saved = JSON.parse(h.values.get(h.key));
-  assert.equal(saved.palette, 'violet', '恢復儲存時先前未存成功的配色也要保存');
-  assert.equal(saved.background, 'dust');
+  assert.equal(saved.reducedEffects, false);
+  assert.match(h.status.textContent, /已套用並儲存/);
 });
 
 test('備份匯入與其他分頁變更會同步根節點和已展開面板', () => {
-  const h = harness({ palette: 'mint', background: 'dust' });
-  h.values.set(h.key, JSON.stringify({ theme: 'light' }));
+  const h = harness({ reducedEffects: false });
+  h.values.set(h.key, JSON.stringify({ reducedEffects: true }));
   h.window.dispatchEvent(new Event('lang-learn:prefs-imported'));
-  assert.equal(h.document.documentElement.dataset.palette, 'classic');
-  assert.equal(h.document.documentElement.dataset.background, 'aurora');
-  assert.equal(h.controls.find((c) => c.value === 'light').checked, true);
-  h.values.set(h.key, JSON.stringify({ palette: 'mono', reducedEffects: true }));
-  h.window.dispatchEvent({ type: 'storage', key: h.key });
-  assert.equal(h.document.documentElement.dataset.palette, 'mono');
+  assert.equal(h.document.documentElement.dataset.reducedEffects, 'true');
   assert.equal(h.controls.find((c) => c.type === 'checkbox').checked, true);
+  h.values.set(h.key, JSON.stringify({ reducedEffects: false }));
+  h.window.dispatchEvent({ type: 'storage', key: h.key });
+  assert.equal(h.document.documentElement.dataset.reducedEffects, 'false');
+  assert.equal(h.controls.find((c) => c.type === 'checkbox').checked, false);
 });
 
 test('系統減少動態提示隨系統變更，且不冒充使用者已勾選', () => {
@@ -153,7 +133,7 @@ test('系統減少動態提示隨系統變更，且不冒充使用者已勾選',
   assert.equal(h.systemNote.hidden, true);
 });
 
-test('外觀面板依實際導覽高度與視窗大小保留底部空間', () => {
+test('設定面板依實際導覽高度與視窗大小保留底部空間', () => {
   const h = harness();
   h.panel.open = true;
   h.toggle();
@@ -213,17 +193,8 @@ test('cloud 站導覽列與頁內連結移除 .html 避免 307；非 cloud 站�
 });
 
 test('設定面板可調整自由測驗出題頻率預設模式與進階倍率並保存到 prefs', () => {
-  const panel = harness({}, false, 'renderNav');
-  assert.match(panel.document.body.html, /主題風格（4 款）/);
-  for (const value of ['classic', 'mono', 'violet', 'mint']) {
-    assert.match(panel.document.body.html, new RegExp(`data-appearance="palette" value="${value}"`));
-    panel.setAppearance('palette', value);
-    assert.equal(JSON.parse(panel.values.get(panel.key)).palette, value);
-  }
-  assert.doesNotMatch(panel.document.body.html, /<span class="appearance-tag">Beta<\/span>/);
-  assert.match(panel.document.body.html, /class="freq-preset-grid"/);
-  assert.doesNotMatch(panel.document.body.html, /appearance-modes freq-presets/);
   const h = harness({}, false, 'renderNav');
+  assert.match(h.document.body.html, /class="freq-preset-grid"/);
   assert.match(h.document.body.html, /data-freq-preset/);
   assert.match(h.document.body.html, /data-freq-range="weak"/);
   assert.match(h.document.body.html, /data-freq-range="mastered"/);

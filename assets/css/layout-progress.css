@@ -1,0 +1,491 @@
+/**
+ * 版型樣式：學習歷程三欄儀表板、單字簿、問題回報與管理後台
+ * 適用頁面：en/history.html、ja/history.html、en/library.html、ja/library.html、
+ *          report.html、admin.html
+ */
+
+/* ══════════════════════════════════════════════════════════
+   學習歷程：三欄儀表板、馬卡龍數據卡、學習日曆與成就徽章
+   ══════════════════════════════════════════════════════════ */
+.progress-grid {
+  display: grid;
+  grid-template-columns: 230px minmax(0, 1.15fr) minmax(0, 1fr);
+  gap: 18px;
+  align-items: start;
+  margin-bottom: 18px;
+}
+
+.progress-stats-col {
+  display: grid;
+  gap: 12px;
+}
+
+.progress-stat-card {
+  border: 2.5px solid var(--border-strong);
+  border-radius: 18px;
+  box-shadow: var(--shadow-md);
+  padding: 15px 18px;
+  background: var(--surface);
+}
+
+.progress-stat-card.is-peach {
+  background: var(--pastel-peach);
+}
+
+.progress-stat-card.is-mint {
+  background: var(--pastel-mint);
+}
+
+.progress-stat-card.is-butter {
+  background: var(--pastel-butter);
+}
+
+.progress-stat-card.is-sky {
+  background: var(--pastel-sky);
+}
+
+.progress-stat-card .big {
+  font-size: 30px;
+  font-weight: 900;
+  line-height: 1.1;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.progress-stat-card .lbl {
+  margin-top: 5px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--dim);
+}
+
+.cal-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 6px;
+  max-width: 440px;
+  margin-top: 12px;
+}
+
+.cal-cell {
+  aspect-ratio: 1;
+  border-radius: 9px;
+  background: var(--surface-2);
+  border: 1.5px solid var(--border);
+  font-size: 12px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--mute);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.cal-cell.is-active {
+  background: var(--pastel-mint);
+  border: 2px solid var(--border-strong);
+  color: var(--accent);
+  font-weight: 900;
+  box-shadow: var(--shadow-sm);
+}
+
+.badge-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: 10px;
+}
+
+.badge-list li {
+  padding: 13px 15px;
+  border: 2px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-2);
+  color: var(--dim);
+  font-size: 13.5px;
+}
+
+.badge-list li.is-unlocked {
+  border-color: var(--border-strong);
+  background: var(--pastel-butter);
+  color: var(--ink);
+  box-shadow: var(--shadow-sm);
+}
+
+.badge-list b {
+  display: block;
+  font-size: 15px;
+  font-weight: 900;
+  margin-bottom: 2px;
+  color: var(--ink);
+}
+
+.history-settings-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.history-settings-grid > .card {
+  margin-top: 0;
+}
+
+/* ══════════════════════════════════════════════════════════
+   單字簿與收藏列表
+   ══════════════════════════════════════════════════════════ */
+.book-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+
+.book-list li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  padding: 12px 16px;
+  border: 2px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+}
+
+.book-list .book-name {
+  flex: 1 1 160px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-weight: 800;
+  color: var(--ink);
+}
+
+.note-text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: var(--dim);
+  font-size: 14px;
+  margin: 4px 0 0;
+}
+
+/* ══════════════════════════════════════════════════════════
+   問題回報頁 & 管理後台回報收件箱
+   ══════════════════════════════════════════════════════════ */
+.wrap.report-page {
+  max-width: 860px;
+}
+
+.report-form-card,
+.report-history-card {
+  margin-top: 16px;
+}
+
+.report-sec-title {
+  margin: 0 0 10px;
+  font-size: 18px;
+  font-weight: 900;
+}
+
+.report-textarea {
+  width: 100%;
+  min-height: 120px;
+  resize: vertical;
+  line-height: 1.65;
+}
+
+.report-history-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.report-list,
+.admin-report-list {
+  display: grid;
+  gap: 12px;
+}
+
+.report-item {
+  padding: 14px 16px;
+  border: 2px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+}
+
+.report-item-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+  font-size: 13px;
+  margin-bottom: 6px;
+}
+
+.report-status {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 10px;
+  border-radius: var(--radius-pill);
+  font-size: 12px;
+  font-weight: 800;
+  border: 1.5px solid var(--border-strong);
+}
+
+.report-status.is-open {
+  color: var(--warn);
+  border-color: var(--warn);
+  background: var(--warn-soft);
+}
+
+.report-status.is-read {
+  color: var(--accent);
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.report-status.is-resolved {
+  color: var(--ok);
+  border-color: var(--ok);
+  background: var(--ok-soft);
+}
+
+.report-cat {
+  color: var(--dim);
+  font-weight: 700;
+}
+
+.report-who {
+  color: var(--ink);
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.report-time {
+  margin-left: auto;
+  color: var(--mute);
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.report-item-title {
+  margin: 0 0 6px;
+  font-size: 16px;
+  font-weight: 800;
+  overflow-wrap: anywhere;
+}
+
+.report-item-detail {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: var(--dim);
+  font-size: 14.5px;
+  line-height: 1.65;
+}
+
+.report-item-meta {
+  margin: 8px 0 0;
+  font-size: 12.5px;
+  color: var(--mute);
+  overflow-wrap: anywhere;
+}
+
+/* 管理後台 */
+.wrap.admin-page {
+  max-width: 1440px;
+}
+
+.admin-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.admin-panel {
+  min-width: 0;
+  margin: 16px 0 0;
+  padding: 20px;
+  border: 2px solid var(--border-strong);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow-md);
+}
+
+.admin-panel > legend {
+  padding: 0 10px;
+  font-weight: 900;
+  color: var(--ink);
+}
+
+.admin-table-wrap {
+  max-width: 100%;
+  overflow-x: auto;
+  margin-top: 16px;
+}
+
+.admin-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.admin-table caption {
+  caption-side: top;
+  padding-bottom: 10px;
+  text-align: left;
+  font-weight: 800;
+}
+
+.admin-table th,
+.admin-table td {
+  padding: 10px 12px;
+  text-align: left;
+  vertical-align: middle;
+  border-bottom: 1.5px solid var(--border);
+  white-space: nowrap;
+}
+
+.admin-table th {
+  background: var(--surface-2);
+  font-size: 13.5px;
+  font-weight: 800;
+  color: var(--ink);
+}
+
+.admin-table tbody tr:hover td {
+  background: var(--surface-2);
+}
+
+.admin-table td:first-child,
+.admin-table td:nth-child(5) {
+  white-space: normal;
+}
+
+.admin-table td:last-child {
+  white-space: normal;
+  min-width: 14rem;
+}
+
+.admin-table td:last-child .btn {
+  margin: 2px 6px 2px 0;
+}
+
+.admin-add-form,
+.admin-nickname-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 16px;
+  align-items: end;
+  margin-bottom: 12px;
+}
+
+.admin-add-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  flex: 1 1 14rem;
+  max-width: 26rem;
+  font-size: 13.5px;
+  font-weight: 700;
+}
+
+.admin-add-form label:first-child {
+  flex-basis: 20rem;
+  max-width: 36rem;
+}
+
+.admin-nickname-form label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.admin-nickname-form[hidden] {
+  display: none;
+}
+
+.admin-panel input,
+.admin-panel select {
+  max-width: 100%;
+  padding: 8px 12px;
+  border: 2px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+}
+
+.admin-report-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+
+.admin-report-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.admin-report-code {
+  margin-top: 8px;
+  padding: 8px 12px;
+  border: 1.5px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+}
+
+.admin-report-code > summary {
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--accent);
+}
+
+.admin-report-pre {
+  margin: 8px 0 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+}
+
+.admin-report-raw {
+  margin: 8px 0 0;
+  word-break: break-all;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--mute);
+}
+
+@media (max-width: 1020px) {
+  .progress-grid {
+    grid-template-columns: 1fr;
+  }
+  .progress-stats-col {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .history-settings-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 640px) {
+  .progress-stats-col {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .report-time {
+    margin-left: 0;
+  }
+}

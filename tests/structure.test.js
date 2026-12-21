@@ -123,19 +123,19 @@ test('存在 .nojekyll，Pages 才不會忽略底線開頭的資源', () => {
 
 /* ── 樣式集中 ─────────────────────────────────────────────── */
 
-test('HTML 內沒有 <style> 區塊，樣式一律走 theme.css', () => {
+test('HTML 內沒有 <style> 區塊，樣式一律走模組化 CSS', () => {
   for (const file of htmlFiles) {
     const src = readFileSync(file, 'utf8');
     assert.ok(!/<style[\s>]/i.test(src), `${rel(file)} 內嵌了 <style>`);
   }
 });
 
-test('色碼只出現在 theme.css，其他檔案一律用 CSS 變數', () => {
+test('色碼只出現在 tokens.css，其他檔案一律用 CSS 變數', () => {
   const HEX = /#[0-9a-fA-F]{3,8}\b/g;
   const offenders = [];
   for (const file of [...jsFiles, ...cssFiles, ...htmlFiles]) {
     const name = rel(file);
-    if (name === 'assets/css/theme.css') continue;
+    if (name === 'assets/css/tokens.css') continue;
     const hits = readFileSync(file, 'utf8').match(HEX) || [];
     if (hits.length) offenders.push(`${name}：${[...new Set(hits)].join(' ')}`);
   }
@@ -233,10 +233,10 @@ test('重複鍵偵測本身是有效的（自我驗證）', () => {
 /* ── 文字對比度 ───────────────────────────────────────────── */
 
 /**
- * 從 theme.css 的 :root 取出所有十六進位色彩變數
+ * 從 tokens.css 的指定區塊取出所有十六進位色彩變數
  */
 function themeColors(selector = ':root {') {
-  const css = readFileSync(join(ROOT, 'assets/css/theme.css'), 'utf8');
+  const css = readFileSync(join(ROOT, 'assets/css/tokens.css'), 'utf8');
   const start = css.indexOf(selector);
   assert.ok(start >= 0, `找不到主題色票：${selector}`);
   const root = css.slice(start, css.indexOf('}', start));
@@ -278,127 +278,96 @@ test('對比度計算本身正確（自我驗證）', () => {
   assert.equal(Math.round(contrast('#ffffff', '#ffffff')), 1);
 });
 
-test('深色與淺色模式的內文色都在所有表面上達到 WCAG AA 的 4.5:1', () => {
+test('純淺色日系教室色票（日文／英文）的內文色都在所有表面上達到 WCAG AA 的 4.5:1', () => {
   const surfaces = ['--bg', '--surface', '--surface-2', '--surface-3'];
-  /**
-   * 全部用在實際內文上的色，不是純裝飾。
-   *
-   * 前三個是文字三階（頁面說明、卡片說明、統計引導文案）。
-   * 後四個是語意色，它們同樣會直接當文字顏色用——
-   * 例如備份面板的警告文字、答對／答錯的回饋、首頁的到期題數。
-   * 少了它們，README 承諾的「文字顏色在任何表面上都達到 AA」就是空頭支票：
-   * 有人拿 --warn 加一段新文字並把色調暗，測試會全綠而實際跌破 4.5:1。
-   */
   const foregrounds = ['--text', '--dim', '--mute', '--accent', '--ok', '--bad', '--warn'];
 
+  const base = themeColors(':root {');
+  const en = { ...base, ...themeColors("body[data-lang='en'] {") };
   const failures = [];
-  for (const [mode, selector] of [['深色', ':root {'], ['淺色', ":root[data-theme='light']"]]) {
-    const c = themeColors(selector);
+  for (const [mode, c] of [['日文／預設', base], ['英文教室', en]]) {
     for (const fg of foregrounds) {
       for (const bg of surfaces) {
         const ratio = contrast(c[fg], c[bg]);
         if (ratio < 4.5) failures.push(`${mode} ${fg}(${c[fg]}) on ${bg}(${c[bg]}) = ${ratio.toFixed(2)}:1`);
       }
     }
-  }
-  assert.deepEqual(failures, [], `\n${failures.join('\n')}`);
-});
-
-test('深色與淺色模式的語法角色色都達到 4.5:1', () => {
-  const expected = [
-    '--r-subject', '--r-verb', '--r-object', '--r-time', '--r-place',
-    '--r-adjective', '--r-negation', '--r-particle', '--r-other',
-  ];
-  const failures = [];
-  let darkRoles;
-  for (const [mode, selector] of [['深色', ':root {'], ['淺色', ":root[data-theme='light']"]]) {
-    const c = themeColors(selector);
-    const roles = Object.keys(c).filter((name) => name.startsWith('--r-')).sort();
-    assert.deepEqual(roles, [...expected].sort(), `${mode}色票的語法角色必須完整，不能偷偷繼承另一套主題`);
-    if (!darkRoles) darkRoles = roles;
-    else assert.deepEqual(roles, darkRoles, '深淺色的語法角色集合必須一致');
-
-    for (const name of roles) {
-      const hex = c[name];
-      const actualBackground = blend(hex, c['--surface'], 0.15);
-      const ratio = contrast(hex, actualBackground);
-      if (ratio < 4.5) failures.push(`${mode} ${name}(${hex}) on ${actualBackground} = ${ratio.toFixed(2)}:1`);
+    if (contrast(c['--accent-ink'], c['--accent']) < 4.5) {
+      failures.push(`${mode} --accent-ink on --accent = ${contrast(c['--accent-ink'], c['--accent']).toFixed(2)}:1`);
     }
   }
   assert.deepEqual(failures, [], `\n${failures.join('\n')}`);
 });
 
-test('深色與淺色模式的控制項邊界都達到 3:1', () => {
+test('純淺色日系教室語法角色色都達到 4.5:1', () => {
+  const expected = [
+    '--r-subject', '--r-verb', '--r-object', '--r-time', '--r-place',
+    '--r-adjective', '--r-negation', '--r-particle', '--r-other',
+  ];
+  const c = themeColors(':root {');
+  const roles = Object.keys(c).filter((name) => name.startsWith('--r-')).sort();
+  assert.deepEqual(roles, [...expected].sort(), '語法角色色票必須完整');
+
   const failures = [];
-  for (const [mode, selector] of [['深色', ':root {'], ['淺色', ":root[data-theme='light']"]]) {
-    const c = themeColors(selector);
-    for (const bg of ['--surface', '--surface-2']) {
+  for (const name of roles) {
+    const hex = c[name];
+    const actualBackground = blend(hex, c['--surface'], 0.15);
+    const ratio = contrast(hex, actualBackground);
+    if (ratio < 4.5) failures.push(`${name}(${hex}) on ${actualBackground} = ${ratio.toFixed(2)}:1`);
+  }
+  assert.deepEqual(failures, [], `\n${failures.join('\n')}`);
+});
+
+test('控制項邊界都達到 3:1 且實際套用 --border-strong', () => {
+  const base = themeColors(':root {');
+  const en = { ...base, ...themeColors("body[data-lang='en'] {") };
+  const failures = [];
+  for (const [mode, c] of [['日文／預設', base], ['英文教室', en]]) {
+    for (const bg of ['--bg', '--surface', '--surface-2']) {
       const ratio = contrast(c['--border-strong'], c[bg]);
       if (ratio < 3) failures.push(`${mode} --border-strong on ${bg} = ${ratio.toFixed(2)}:1`);
     }
   }
   assert.deepEqual(failures, [], `\n${failures.join('\n')}`);
 
-  const css = readFileSync(join(ROOT, 'assets/css/theme.css'), 'utf8');
+  const allCss = cssFiles.map((file) => readFileSync(file, 'utf8')).join('\n');
   for (const selector of ['.btn.ghost', '.chip', '.field', '.filter', '.backup-code', '.opt', '.cz-word']) {
-    const start = css.indexOf(`\n${selector} {`) + 1;
-    assert.ok(start >= 0, `找不到控制項樣式：${selector}`);
-    const block = css.slice(start, css.indexOf('}', start));
+    const start = allCss.indexOf(`\n${selector} {`) + 1;
+    assert.ok(start > 0, `找不到控制項樣式：${selector}`);
+    const block = allCss.slice(start, allCss.indexOf('}', start));
     assert.match(block, /(?:border|border-color):[^;]*var\(--border-strong\)/, `${selector} 必須真的使用達標邊界色`);
   }
-  assert.match(css, /\.lang-switch, \.help-link, \.appearance-toggle, \.appearance-close \{[\s\S]*?border:[^;]*var\(--border-strong\)/);
+  assert.match(allCss, /\.lang-switch,\s*\.help-link,\s*\.appearance-toggle,\s*\.appearance-close \{[\s\S]*?border:[^;]*var\(--border-strong\)/);
 });
 
-test('共用導覽列統一由外觀面板提供持久化的黑白模式切換', () => {
+test('共用導覽列統一由設定面板提供出題頻率與降特效控制，且維持單排收斂', () => {
   const nav = readFileSync(join(ROOT, 'assets/js/ui/nav.js'), 'utf8');
   const appearance = readFileSync(join(ROOT, 'assets/js/ui/appearance.js'), 'utf8');
   const prefs = readFileSync(join(ROOT, 'assets/js/ui/prefs.js'), 'utf8');
   const backup = readFileSync(join(ROOT, 'assets/js/ui/backup-view.js'), 'utf8');
   const boot = readFileSync(join(ROOT, 'assets/js/ui/theme-boot.js'), 'utf8');
-  const css = readFileSync(join(ROOT, 'assets/css/theme.css'), 'utf8');
+  const catalogCss = readFileSync(join(ROOT, 'assets/css/layout-catalog.css'), 'utf8');
   assert.doesNotMatch(nav, /themeToggleHtml|bindThemeToggle|data-theme-toggle/, '不保留第二個獨立主題入口');
-  assert.equal((nav.match(/bindAppearance\(\);/g) || []).length, 2, '兩種導覽都必須直接綁定外觀面板');
-  for (const [value, label] of [['dark', '深色'], ['light', '淺色']]) {
-    assert.ok(appearance.includes(`data-appearance="theme" value="${value}">${label}</label>`), '主題 radio 必須有可見標籤');
-  }
+  assert.equal((nav.match(/bindAppearance\(\);/g) || []).length, 2, '兩種導覽都必須直接綁定設定面板');
+  assert.match(nav, /class="nav-more"/, '語言導覽列須將次要分頁收斂於更多下拉選單');
+  assert.match(appearance, /data-appearance="reducedEffects"/);
+  assert.match(appearance, /data-freq-preset/);
   assert.match(appearance, /addEventListener\(PREFS_IMPORTED_EVENT, reload\)/);
   assert.equal((nav.match(/\$\{appearanceHtml\(\)\}/g) || []).length, 2);
   assert.match(appearance, /savePrefs\(\{ \.\.\.loadPrefs\(\), \.\.\.state \}\)/);
   assert.match(backup, /dispatchEvent\(new Event\(PREFS_IMPORTED_EVENT\)\)/);
-  assert.match(prefs, /theme:\s*'dark'/);
+  assert.match(prefs, /theme:\s*'light'/);
   assert.match(boot, /localStorage\.getItem\('lang-learn\.prefs\.v1'\)/);
-  assert.match(css, /:root\[data-theme='light'\]/);
-  const hoverAt = css.indexOf('.blk.clickable:hover {');
-  const hover = css.slice(hoverAt, css.indexOf('}', hoverAt));
+  const hoverAt = catalogCss.indexOf('.blk.clickable:hover {');
+  assert.ok(hoverAt >= 0, 'layout-catalog.css 應定義 .blk.clickable:hover');
+  const hover = catalogCss.slice(hoverAt, catalogCss.indexOf('}', hoverAt));
   assert.doesNotMatch(hover, /filter:/, 'hover 不可把小字一起增亮而破壞淺色對比');
 
   for (const file of htmlFiles) {
     const html = readFileSync(file, 'utf8');
     const bootAt = html.indexOf('theme-boot.js');
-    const cssAt = html.indexOf('theme.css');
-    assert.ok(bootAt >= 0 && bootAt < cssAt, `${rel(file)} 必須在 CSS 前同步主題，避免閃色`);
-  }
-});
-
-test('每套外觀配色的深淺內文、主按鈕與控制項邊界都有足夠對比', () => {
-  for (const theme of ['dark', 'light']) {
-    for (const { value: palette } of PALETTES) {
-      const c = {
-        ...themeColors(),
-        ...(theme === 'light' ? themeColors(":root[data-theme='light'] {") : {}),
-        ...(palette !== 'classic' ? themeColors(`:root[data-palette='${palette}'] {`) : {}),
-        ...(theme === 'light' && palette !== 'classic' ? themeColors(`:root[data-theme='light'][data-palette='${palette}'] {`) : {}),
-      };
-      for (const fg of ['--text', '--dim', '--mute', '--accent', '--ok', '--bad', '--warn']) {
-        for (const bg of ['--bg', '--surface', '--surface-2', '--surface-3']) {
-          assert.ok(contrast(c[fg], c[bg]) >= 4.5, `${theme}/${palette}: ${fg} on ${bg}`);
-        }
-      }
-      assert.ok(contrast(c['--accent-ink'], c['--accent']) >= 4.5, `${theme}/${palette}: 主按鈕`);
-      for (const bg of ['--bg', '--surface', '--surface-2']) {
-        assert.ok(contrast(c['--border-strong'], c[bg]) >= 3, `${theme}/${palette}: 控制項 on ${bg}`);
-      }
-    }
+    const cssAt = html.indexOf('tokens.css');
+    assert.ok(bootAt >= 0 && bootAt < cssAt, `${rel(file)} 必須在 CSS 前同步降特效偏好`);
   }
 });
 
@@ -468,7 +437,7 @@ test('core 層不得 import ui 層', () => {
 
 /* ── 頁面樣板一致性 ─────────────────────────────────────────── */
 
-test('每個頁面都有 charset、viewport、theme.css 與頁籤圖示', () => {
+test('每個頁面都有 charset、viewport、模組化 CSS 與頁籤圖示', () => {
   for (const icon of ['assets/icons/favicon.svg', 'assets/icons/favicon-32.png', 'assets/icons/apple-touch-icon.png']) {
     assert.ok(existsSync(join(ROOT, icon)), `缺少圖示資產：${icon}`);
   }
@@ -477,7 +446,9 @@ test('每個頁面都有 charset、viewport、theme.css 與頁籤圖示', () => 
     const name = rel(file);
     assert.match(src, /<meta charset="utf-8">/i, `${name} 缺 charset`);
     assert.match(src, /name="viewport"/i, `${name} 缺 viewport`);
-    assert.match(src, /assets\/css\/theme\.css/, `${name} 沒有載入 theme.css`);
+    assert.match(src, /assets\/css\/tokens\.css/, `${name} 沒有載入 tokens.css`);
+    assert.match(src, /assets\/css\/base\.css/, `${name} 沒有載入 base.css`);
+    assert.match(src, /assets\/css\/layout-[a-z]+\.css/, `${name} 沒有載入對應版型 CSS`);
     assert.match(src, /assets\/icons\/favicon\.svg/, `${name} 沒有載入 SVG favicon`);
     assert.match(src, /assets\/icons\/favicon-32\.png/, `${name} 沒有載入 PNG favicon`);
     assert.match(src, /assets\/icons\/apple-touch-icon\.png/, `${name} 沒有載入 apple-touch-icon`);

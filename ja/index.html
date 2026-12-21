@@ -55,6 +55,8 @@
 <link rel="modulepreload" href="../assets/js/data/catalog/meta.js">
 <link rel="modulepreload" href="../assets/js/ui/platform/daily-service.js">
 <link rel="modulepreload" href="../assets/js/data/shared/levels.js">
+<link rel="modulepreload" href="../assets/js/core/speech-text.js">
+<link rel="modulepreload" href="../assets/js/ui/speech.js">
 <link rel="modulepreload" href="../assets/js/ui/appearance.js">
 <link rel="modulepreload" href="../assets/js/config/cloud.js">
 <link rel="modulepreload" href="../assets/js/core/cloud-origin.js">
@@ -80,7 +82,6 @@
 <link rel="modulepreload" href="../assets/js/core/appearance.js">
 <link rel="modulepreload" href="../assets/js/core/quiz-frequency.js">
 <link rel="modulepreload" href="../assets/js/core/shuffle.js">
-<link rel="modulepreload" href="../assets/js/core/speech-text.js">
 <link rel="modulepreload" href="../assets/js/core/kana.js">
 <link rel="modulepreload" href="../assets/js/core/kana-quiz.js">
 <link rel="modulepreload" href="../assets/js/core/kana-combo.js">
@@ -100,115 +101,133 @@
 <link rel="modulepreload" href="../assets/js/vendor/ts-fsrs.js">
 <!-- /build-preload -->
 <script src="../assets/js/ui/theme-boot.js"></script>
-<link rel="stylesheet" href="../assets/css/theme.css">
+<link rel="stylesheet" href="../assets/css/tokens.css">
+<link rel="stylesheet" href="../assets/css/base.css">
+<link rel="stylesheet" href="../assets/css/layout-home.css">
 </head>
 <body data-lang="ja" data-page="home">
 
 <main class="wrap">
-  <div class="page-head">
-    <h1>日文</h1>
-    <p>沒學過日文就從入門手冊開始；接著五十音、單字、句型，再用選題練習驗收。</p>
+  <div class="home-bento">
+    <button type="button" class="wotd-card" id="wotd" aria-label="今日一詞，點一下聽發音">
+      <span class="wotd-badge">今日一詞 · N5</span>
+      <div class="wotd-main">
+        <div class="wotd-word" lang="ja">食べる</div>
+        <div class="wotd-reading">たべる · taberu</div>
+        <div class="wotd-meaning">吃</div>
+      </div>
+      <div class="wotd-foot">
+        <span>點一下聽發音</span>
+        <span aria-hidden="true">🔊</span>
+      </div>
+    </button>
+
+    <div class="home-right">
+      <div class="hero-strip">
+        <div class="hero-copy">
+          <h1>每天十分鐘，<br><mark>日文</mark>越說越順口！</h1>
+          <div class="hero-actions">
+            <a class="pill-btn is-primary" href="./daily.html">開始今日學習 →</a>
+            <a class="pill-btn" href="./kana.html">從五十音開始</a>
+          </div>
+          <div id="today" class="today-inline-mount"></div>
+        </div>
+        <div id="stats" class="hero-stats-slot"></div>
+      </div>
+
+      <div class="feature-grid">
+        <a class="feature-card c-mint" href="./kana.html">
+          <div class="feature-head">
+            <span class="seal">あ</span>
+            <h3>五十音</h3>
+          </div>
+          <p>清音、濁音、半濁音與拗音共 104 字，點格即聽標準發音。</p>
+        </a>
+
+        <a class="feature-card c-sky" href="./vocabulary.html">
+          <div class="feature-head">
+            <span class="seal">詞</span>
+            <h3>常用單字</h3>
+          </div>
+          <p><span data-count="words">—</span> 個日常詞彙，附假名讀音、羅馬拼音與收藏筆記。</p>
+        </a>
+
+        <a class="feature-card c-butter" href="./grammar.html#points">
+          <div class="feature-head">
+            <span class="seal">句</span>
+            <h3>常用文法</h3>
+          </div>
+          <p>N5 文法點接續與意思，加上 <span data-count="sentences">—</span> 組語序色塊拆解。</p>
+        </a>
+
+        <a class="feature-card c-peach" href="./reading.html">
+          <div class="feature-head">
+            <span class="seal">讀</span>
+            <h3>閱讀短文</h3>
+          </div>
+          <p>整篇短文逐句朗讀與跟讀，漢字可切換標音、點擊查詞。</p>
+        </a>
+
+        <a class="feature-card c-lavender" href="./kanji.html">
+          <div class="feature-head">
+            <span class="seal">漢</span>
+            <h3>漢字表</h3>
+          </div>
+          <p>N5 常用漢字的日繁寫法差異、音讀訓讀與例詞朗讀。</p>
+        </a>
+
+        <a class="feature-card c-mint" href="./quiz.html">
+          <div class="feature-head">
+            <span class="seal">試</span>
+            <h3>選題測驗</h3>
+          </div>
+          <p>假名、漢字、單字、文法、聽力、閱讀與 JLPT 十種題型。</p>
+        </a>
+
+        <a class="feature-card c-peach span-2" href="./history.html">
+          <div class="feature-head">
+            <span class="seal">錄</span>
+            <h3>學習歷程與連續紀錄</h3>
+          </div>
+          <p>完整記錄連續學習天數、五週熱力日曆、成就徽章與每日提醒，只統計真正作答過的題目。</p>
+        </a>
+      </div>
+    </div>
   </div>
 
-  <div id="today"></div>
-  <div id="stats"></div>
-
-  <div class="sec-head">
-    <h2>每日主線</h2>
-    <p>固定節奏複習到期題目，或直接挑題型測驗與輸入練習。</p>
-  </div>
-  <div class="grid-cards is-bento">
-    <a class="entry is-featured" href="./daily.html">
-      <div class="icon"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4"/><path d="M8 3v4"/><path d="M3 10h18"/><path d="M9 15l2 2 4-4"/></svg></div>
-      <h3>今日學習</h3>
-      <p>每天固定一份清單：先複習到期的字，再學新字。逐題保存，隨時接著做。</p>
-    </a>
-    <a class="entry" href="./quiz.html">
-      <div class="icon"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5"/></svg></div>
-      <h3>選題測驗</h3>
-      <p>五十音、漢字讀音、文法、選擇題、填空、情境、閱讀與 JLPT 模擬十種題型，每局結束檢討錯題。</p>
-    </a>
-    <a class="entry" href="./practice.html">
-      <div class="icon"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01"/><path d="M10 10h.01"/><path d="M14 10h.01"/><path d="M18 10h.01"/><path d="M8 14h8"/></svg></div>
-      <h3>假名輸入與聽力練習</h3>
-      <p>拼寫、假名輸入、聽力、聽寫、假名拼組、句子重組與語境詞性（目前提供 N5）。</p>
-    </a>
-    <a class="entry" href="./exam.html">
-      <div class="icon"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg></div>
-      <h3>JLPT 模擬檢定</h3>
-      <p>考場作答、答題卡跳題、180 分制成績單與分科進度條，交卷後逐題檢討錯題考點。</p>
-    </a>
-    <a class="entry" href="./speaking.html">
-      <div class="icon"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0"/><path d="M12 17v5"/><path d="M8 22h8"/></svg></div>
-      <h3>日文口說關卡</h3>
-      <p>聽原句與慢速示範、大聲開口闖關，即時比對每個假名與漢字，支援雲端 AI 辨識備援。</p>
-    </a>
-  </div>
-
-  <div class="sec-head">
-    <h2>基礎打底</h2>
-    <p>從文字觀念、五十音、漢字到日常單字與語序文法。</p>
-  </div>
-  <div class="grid-cards">
-    <a class="entry" href="./guide.html">
-      <div class="icon"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><polygon points="16 8 13.5 13.5 8 16 10.5 10.5 16 8"/></svg></div>
-      <h3>入門手冊</h3>
-      <p>為什麼有平假名和片假名、三套文字怎麼分工，以及先學哪一個。沒學過日文的先看這個。</p>
-    </a>
-    <a class="entry" href="./kana.html">
-      <div class="icon">あ</div>
-      <h3>五十音對照表</h3>
-      <p>平假名、片假名、羅馬音一次對照，共 104 個，點格子聽發音。</p>
-    </a>
-    <a class="entry" href="./quiz.html?source=kana">
-      <div class="icon">ア</div>
-      <h3>五十音選擇題</h3>
-      <p>平假名、片假名、混合三種模式，完全不認得也能開始。認得之後還有拗音、促音、長音的組合讀法。</p>
-    </a>
-    <a class="entry" href="./kanji.html">
-      <div class="icon">漢</div>
-      <h3>漢字表</h3>
-      <p>N5 常用漢字：日本寫法和繁體差在哪、音讀與訓讀、例詞朗讀與跟讀。</p>
-    </a>
-    <a class="entry" href="./vocabulary.html">
-      <div class="icon"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 9h6"/><path d="M7 13h10"/><path d="M7 16h4"/></svg></div>
-      <h3>單字</h3>
-      <p><span data-count="words">—</span> 個日常單字，附假名讀音與羅馬拼音。</p>
-    </a>
-    <a class="entry" href="./grammar.html#points">
-      <div class="icon"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="7" height="6" rx="1.5"/><rect x="14" y="4" width="7" height="6" rx="1.5"/><rect x="3" y="14" width="7" height="6" rx="1.5"/><rect x="14" y="14" width="7" height="6" rx="1.5"/><path d="M6.5 10v4"/><path d="M17.5 10l-11 4"/></svg></div>
-      <h3>文法</h3>
-      <p>N5 文法點的意思、接法與例句，加上 <span data-count="sentences">—</span> 組例句的語序拆解。</p>
-    </a>
-  </div>
-
-  <div class="sec-head">
-    <h2>沉浸與紀錄</h2>
-    <p>整篇短文逐句聽讀、自訂單字簿與學習日曆成就。</p>
-  </div>
-  <div class="grid-cards">
-    <a class="entry" href="./reading.html">
-      <div class="icon"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 5a2 2 0 0 1 2-2h6a3 3 0 0 1 3 3v14a2 2 0 0 0-2-2H4a2 2 0 0 1-2-2V5z"/><path d="M22 5a2 2 0 0 0-2-2h-6a3 3 0 0 0-3 3v14a2 2 0 0 1 2-2h7a2 2 0 0 0 2-2V5z"/></svg></div>
-      <h3>閱讀短文</h3>
-      <p>逐句朗讀、跟讀，漢字可以標假名、點來查意思。</p>
-    </a>
-    <a class="entry" href="./library.html">
-      <div class="icon"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h11a2 2 0 0 1 2 2v15l-6-3.5L6 21V6a2 2 0 0 1-1-2z"/></svg></div>
-      <h3>單字簿</h3>
-      <p>收藏、自訂單字簿與筆記，可以匯出分享，也能只練某一本。</p>
-    </a>
-    <a class="entry" href="./history.html">
-      <div class="icon"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h12v4a6 6 0 0 1-12 0V4z"/><path d="M6 6H4a2 2 0 0 0 0 4h2"/><path d="M18 6h2a2 2 0 0 1 0 4h-2"/><path d="M12 14v5"/><path d="M8 19h8"/></svg></div>
-      <h3>學習歷程</h3>
-      <p>學習日曆、連續天數與成就，只算真正作答過的題目。</p>
-    </a>
+  <div class="sub-module-row">
+    <div class="sec-head">
+      <h2>進階練習與工具</h2>
+      <p>需要實戰輸入、檢定計時、開口練習或自訂清單時從這裡進</p>
+    </div>
+    <div class="compact-links">
+      <a class="compact-link" href="./exam.html">
+        <div><strong>JLPT 模擬檢定</strong><span>180 分制成績單與答題卡</span></div>
+        <span class="compact-link-arrow" aria-hidden="true">→</span>
+      </a>
+      <a class="compact-link" href="./practice.html">
+        <div><strong>假名輸入與聽寫</strong><span>拼寫、聽寫、句子重組</span></div>
+        <span class="compact-link-arrow" aria-hidden="true">→</span>
+      </a>
+      <a class="compact-link" href="./speaking.html">
+        <div><strong>日文口說關卡</strong><span>慢速示範與即時比對</span></div>
+        <span class="compact-link-arrow" aria-hidden="true">→</span>
+      </a>
+      <a class="compact-link" href="./library.html">
+        <div><strong>單字簿與筆記</strong><span>收藏清單・自訂分本</span></div>
+        <span class="compact-link-arrow" aria-hidden="true">→</span>
+      </a>
+    </div>
+    <div class="actions">
+      <a class="pill-btn" href="./guide.html">沒學過日文？看三套文字入門手冊 →</a>
+      <a class="pill-btn entry" href="./quiz.html?source=kana">直接練五十音選擇題 →</a>
+    </div>
   </div>
 </main>
 
 <footer class="wrap">
   <p class="foot">
-    日文朗讀需要裝置本身有日文語音包。沒有的話按鈕仍在，但可能沒有聲音——
-    頁面上會有提示。
+    日文朗讀需要裝置本身有日文語音包。沒有的話按鈕仍在，但可能沒有聲音——頁面上會有提示。
   </p>
 </footer>
 

@@ -29,7 +29,7 @@ test('H01 Worker 模式：隔離頁、靜態資源、轉址與 404 都照本機 
     assert.equal(quiz.status, 307);
     assert.equal(quiz.headers.get('location'), '/en/quiz?source=words');
 
-    const css = await get('/assets/css/theme.css');
+    const css = await get('/assets/css/tokens.css');
     assert.equal(css.status, 200);
     assert.match(css.headers.get('content-type'), /text\/css/);
 

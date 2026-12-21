@@ -21,9 +21,9 @@ export const STYLES = [
 
 export function normalizeAppearance(value) {
   return {
-    theme: value?.theme === 'light' ? 'light' : 'dark',
+    theme: value?.theme === 'dark' ? 'dark' : 'light',
     palette: PALETTES.some((p) => p.value === value?.palette) ? value.palette : 'classic',
-    background: BACKGROUNDS.some((b) => b.value === value?.background) ? value.background : 'aurora',
+    background: BACKGROUNDS.some((b) => b.value === value?.background) ? value.background : 'plain',
     style: STYLES.some((s) => s.value === value?.style) ? value.style : 'modern',
     reducedEffects: value?.reducedEffects === true,
   };

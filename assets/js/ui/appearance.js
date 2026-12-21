@@ -1,4 +1,4 @@
-import { PALETTES, BACKGROUNDS, STYLES, normalizeAppearance } from '../core/appearance.js';
+import { normalizeAppearance } from '../core/appearance.js';
 import { FREQUENCY_PRESETS, normalizeQuizFrequency, frequencySummary } from '../core/quiz-frequency.js';
 import { loadPrefs, savePrefs, PREFS_KEY, PREFS_IMPORTED_EVENT, PREFS_CHANGED_EVENT } from './prefs.js';
 
@@ -14,14 +14,10 @@ function syncSystemEffects() {
 }
 
 /**
- * 不重建控制項，切換色票後鍵盤焦點仍留在原本的選項。
+ * 同步降特效與自由測驗出題頻率到 DOM，不重建控制項以保留鍵盤焦點。
  */
 function apply() {
   const root = document.documentElement;
-  root.dataset.theme = state.theme;
-  root.dataset.palette = state.palette;
-  root.dataset.background = state.background;
-  root.dataset.style = state.style;
   root.dataset.reducedEffects = String(state.reducedEffects);
   panel?.querySelectorAll('[data-appearance]').forEach((input) => {
     const key = input.dataset.appearance;
@@ -93,26 +89,10 @@ window.addEventListener('storage', (event) => {
 
 export function appearanceHtml() {
   return `<details class="appearance" data-appearance-panel>
-    <summary class="appearance-toggle">主題外觀</summary>
-    <section class="appearance-panel" aria-label="外觀設定">
-      <div class="appearance-head"><div><h2>你的學習空間</h2><p>自選主題配色與背景氛圍，所有頁面即時套用。</p></div>
-        <button type="button" class="appearance-close" data-appearance-close aria-label="關閉外觀設定">×</button></div>
-      <fieldset><legend>顯示模式</legend><div class="appearance-modes">
-        <label class="mode-option"><svg class="ui-icon mode-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg><input type="radio" name="appearance-theme" data-appearance="theme" value="dark">深色</label>
-        <label class="mode-option"><svg class="ui-icon mode-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="M4.93 4.93l1.41 1.41"/><path d="M17.66 17.66l1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="M4.93 19.07l1.41-1.41"/><path d="M17.66 6.34l1.41-1.41"/></svg><input type="radio" name="appearance-theme" data-appearance="theme" value="light">淺色</label>
-      </div></fieldset>
-      <fieldset><legend>主題風格（${PALETTES.length} 款）</legend><div class="appearance-grid">
-        ${PALETTES.map((p) => `<label class="appearance-choice"><input type="radio" name="appearance-palette" data-appearance="palette" value="${p.value}"><span class="appearance-preview palette-${p.value}" aria-hidden="true"></span><span class="appearance-title">${p.label}${p.badge ? `<span class="appearance-tag">${p.badge}</span>` : ''}</span><small>${p.note}</small></label>`).join('')}
-      </div></fieldset>
-      <fieldset><legend>介面質感（4 款）</legend><div class="appearance-grid">
-        ${STYLES.map((s) => `<label class="appearance-choice"><input type="radio" name="appearance-style" data-appearance="style" value="${s.value}"><span class="appearance-preview preview-style-${s.value}" aria-hidden="true"></span><span class="appearance-title">${s.label}${s.badge ? `<span class="appearance-tag">${s.badge}</span>` : ''}</span><small>${s.note}</small></label>`).join('')}
-      </div></fieldset>
-      <fieldset><legend>背景氛圍</legend><div class="appearance-grid backgrounds">
-        ${BACKGROUNDS.map((b) => `<label class="appearance-choice"><input type="radio" name="appearance-background" data-appearance="background" value="${b.value}"><span class="appearance-preview preview-${b.value}" aria-hidden="true"></span><span class="appearance-title">${b.label}</span><small>${b.note}</small></label>`).join('')}
-      </div></fieldset>
-      <label class="appearance-effects"><input type="checkbox" data-appearance="reducedEffects">降低特效</label>
-      <p class="appearance-note">勾選後關閉動態、微塵與磨砂模糊，並降低柔光強度；測驗卡片一律使用實心底色。</p>
-      <p class="appearance-note" data-system-effects hidden>系統目前已啟用「減少動態」：停止動畫、關閉磨砂模糊並降低柔光強度，保留靜態微塵；勾選「降低特效」仍會關閉微塵。</p>
+    <summary class="appearance-toggle">設定</summary>
+    <section class="appearance-panel" aria-label="學習設定">
+      <div class="appearance-head"><div><h2>學習設定</h2><p>調整自由測驗出題頻率與介面動態，所有頁面即時套用。</p></div>
+        <button type="button" class="appearance-close" data-appearance-close aria-label="關閉設定">×</button></div>
       <fieldset class="freq-fieldset"><legend>自由測驗出題頻率</legend>
         <div class="freq-preset-grid">
           ${FREQUENCY_PRESETS.map((p) => {
@@ -128,6 +108,11 @@ export function appearanceHtml() {
           <label class="freq-range-row"><span>易錯題加權</span><input type="range" min="1" max="5" step="0.5" data-freq-range="weak"><output data-freq-value="weak"></output></label>
           <label class="freq-range-row"><span>已答對題降權</span><input type="range" min="0.1" max="1" step="0.1" data-freq-range="mastered"><output data-freq-value="mastered"></output></label>
         </details>
+      </fieldset>
+      <fieldset><legend>介面動態</legend>
+        <label class="appearance-effects"><input type="checkbox" data-appearance="reducedEffects">降低特效</label>
+        <p class="appearance-note">勾選後關閉過渡動畫與導覽列模糊效果。</p>
+        <p class="appearance-note" data-system-effects hidden>系統目前已啟用「減少動態」，頁面已自動停用動畫與模糊效果。</p>
       </fieldset>
       <p class="appearance-status" data-appearance-status role="status" aria-live="polite">選擇會自動保存，也會跟著備份匯出。</p>
     </section>

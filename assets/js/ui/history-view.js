@@ -1,5 +1,6 @@
 /**
- * 學習歷程頁：學習日曆、連續天數、成就，以及回饋（語音／音效／震動／安靜模式）與提醒設定。
+ * 學習歷程頁：三欄儀表板（馬卡龍數據卡、學習日曆、成就徽章），
+ * 以及回饋（語音／音效／震動／安靜模式）與提醒設定。
  *
  * 日曆與成就只來自真實作答事件；打開這一頁不算學習。成就解鎖通知在這裡標記為已看過，
  * 從備份還原時不會重播已看過的通知。網頁版提醒只在頁面開著時有效，畫面會明說。
@@ -91,41 +92,58 @@ export function initHistoryPage({ lang, mount }) {
     const toggle = (key, label, note) => `<label class="backup-choose" style="display:flex;gap:8px;align-items:center;min-height:44px">
       <input type="checkbox" data-pref="${key}" ${prefs[key] ? 'checked' : ''}> ${esc(label)}<span class="hint">　${esc(note)}</span></label>`;
     shell.innerHTML = `
-      <div class="card">
-        <div class="stats">
-          <div><div class="big">${streak.current}</div><div class="lbl">目前連續天數</div></div>
-          <div><div class="big">${streak.longest}</div><div class="lbl">最長連續</div></div>
-          <div><div class="big">${streak.totalDays}</div><div class="lbl">累計學習天數</div></div>
-          <div><div class="big">${streak.totalReviews}</div><div class="lbl">累計作答題數</div></div>
+      <div class="progress-grid">
+        <div class="progress-stats-col">
+          <div class="progress-stat-card is-peach">
+            <div class="big">${streak.current}</div>
+            <div class="lbl">目前連續天數</div>
+          </div>
+          <div class="progress-stat-card is-mint">
+            <div class="big">${streak.longest}</div>
+            <div class="lbl">最長連續天數</div>
+          </div>
+          <div class="progress-stat-card is-butter">
+            <div class="big">${streak.totalDays}</div>
+            <div class="lbl">累計學習天數</div>
+          </div>
+          <div class="progress-stat-card is-sky">
+            <div class="big">${streak.totalReviews}</div>
+            <div class="lbl">累計作答題數</div>
+          </div>
         </div>
-        <p class="setting-note">學習日依固定時區（${esc(data.meta.timeZone)}）計算。斷了連續天數不會抹掉累計與已解鎖的成就。</p>
-        ${calendarHtml(today)}
-      </div>
-      <div class="card">
-        <h2 class="backup-title">成就（英日文合計：${all.totalReviews} 題、${all.totalDays} 天）</h2>
-        <ul class="badge-list">${ACHIEVEMENTS.map((a) => {
-          const row = data.unlocked[a.id];
-          return `<li class="${row ? 'is-unlocked' : ''}"><b>${row ? '🏅 ' : ''}${esc(a.title)}</b>${esc(a.description)}${row ? `<br><span class="hint">${esc(new Date(row.unlockedAt).toLocaleDateString('zh-TW'))} 解鎖${row.notifiedAt === null ? '（新）' : ''}</span>` : ''}</li>`;
-        }).join('')}</ul>
-      </div>
-      <div class="card">
-        <h2 class="backup-title">回饋設定</h2>
-        ${toggle('voiceEnabled', '自動朗讀', '聽力題自動播放題目')}
-        ${toggle('effectsEnabled', '音效', '答對／答錯的提示音')}
-        ${toggle('hapticsEnabled', '震動', '裝置不支援時自動略過')}
-        ${toggle('quietMode', '安靜模式', '停止音效、震動與自動朗讀；聽力題改為由你決定是否播放')}
-        <p class="setting-note">這些設定只影響提示方式，不會改變判題與紀錄。</p>
-      </div>
-      <div class="card">
-        <h2 class="backup-title">每日提醒</h2>
-        <div class="field-row">
-          <label class="backup-choose" style="display:flex;gap:8px;align-items:center;min-height:44px"><input type="checkbox" data-reminder-enabled ${reminder.enabled ? 'checked' : ''}> 開啟提醒</label>
-          <label class="setting-label" for="reminder-time">時間</label>
-          <input id="reminder-time" class="text-input" type="time" data-reminder-time value="${esc(reminder.localTime)}" style="flex:0 0 140px">
-          <button class="btn sm" type="button" data-reminder-save>保存提醒</button>
-          ${permission === 'default' ? '<button class="btn ghost sm" type="button" data-permission>允許通知</button>' : ''}
+        <div class="card">
+          <h2 class="backup-title">最近五週學習日曆</h2>
+          <p class="setting-note">學習日依固定時區（${esc(data.meta.timeZone)}）計算。斷了連續天數不會抹掉累計與已解鎖的成就。</p>
+          ${calendarHtml(today)}
         </div>
-        <p class="setting-note">${esc(reminderInfo.message)}</p>
+        <div class="card">
+          <h2 class="backup-title">成就（英日文合計：${all.totalReviews} 題、${all.totalDays} 天）</h2>
+          <ul class="badge-list">${ACHIEVEMENTS.map((a) => {
+            const row = data.unlocked[a.id];
+            return `<li class="${row ? 'is-unlocked' : ''}"><b>${row ? '🏅 ' : ''}${esc(a.title)}</b>${esc(a.description)}${row ? `<br><span class="hint">${esc(new Date(row.unlockedAt).toLocaleDateString('zh-TW'))} 解鎖${row.notifiedAt === null ? '（新）' : ''}</span>` : ''}</li>`;
+          }).join('')}</ul>
+        </div>
+      </div>
+      <div class="history-settings-grid">
+        <div class="card">
+          <h2 class="backup-title">回饋設定</h2>
+          ${toggle('voiceEnabled', '自動朗讀', '聽力題自動播放題目')}
+          ${toggle('effectsEnabled', '音效', '答對／答錯的提示音')}
+          ${toggle('hapticsEnabled', '震動', '裝置不支援時自動略過')}
+          ${toggle('quietMode', '安靜模式', '停止音效、震動與自動朗讀；聽力題改為由你決定是否播放')}
+          <p class="setting-note">這些設定只影響提示方式，不會改變判題與紀錄。</p>
+        </div>
+        <div class="card">
+          <h2 class="backup-title">每日提醒</h2>
+          <div class="field-row">
+            <label class="backup-choose" style="display:flex;gap:8px;align-items:center;min-height:44px"><input type="checkbox" data-reminder-enabled ${reminder.enabled ? 'checked' : ''}> 開啟提醒</label>
+            <label class="setting-label" for="reminder-time">時間</label>
+            <input id="reminder-time" class="text-input" type="time" data-reminder-time value="${esc(reminder.localTime)}" style="flex:0 0 140px">
+            <button class="btn sm" type="button" data-reminder-save>保存提醒</button>
+            ${permission === 'default' ? '<button class="btn ghost sm" type="button" data-permission>允許通知</button>' : ''}
+          </div>
+          <p class="setting-note">${esc(reminderInfo.message)}</p>
+        </div>
       </div>`;
     shell.querySelectorAll('[data-pref]').forEach((node) => node.addEventListener('change', () => {
       setFeedbackPref(node.dataset.pref, node.checked);

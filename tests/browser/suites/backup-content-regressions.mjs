@@ -185,17 +185,17 @@ export async function run({ page, origin }) {
     await assertExport(false);
   });
 
-  await check('純偏好與即時外觀更新不抹掉匯入選擇', async () => {
+  await check('純偏好與即時設定更新不抹掉匯入選擇', async () => {
     await page.locator('[data-appearance-panel] > summary').click();
-    await page.locator('[data-appearance="theme"][value="light"]').check();
+    await page.locator('[data-appearance="reducedEffects"]').check();
     await assertExport(true, /自訂偏好\s+1\s+項/);
-    assert.equal((await download()).prefs.theme, 'light');
+    assert.equal((await download()).prefs.reducedEffects, true);
     await page.locator('#backup [data-file]').setInputFiles({ name: 'pending.json', mimeType: 'application/json',
       buffer: Buffer.from(JSON.stringify({ format: 'lang-learn.backup', version: 1, exportedAt: 123, prefs: { grammarLines: false } })) });
     await page.locator('#backup [data-pick="preferences"]').uncheck();
     await page.evaluate(() => { window.backupChoice = document.querySelector('#backup [data-pick="preferences"]'); });
     await page.locator('[data-appearance-panel] > summary').click();
-    await page.locator('[data-appearance="theme"][value="dark"]').check();
+    await page.locator('[data-appearance="reducedEffects"]').uncheck();
     await assertExport(false);
     assert.equal(await page.locator('#backup [data-pick="preferences"]').isChecked(), false);
     assert.equal(await page.evaluate(() => window.backupChoice === document.querySelector('#backup [data-pick="preferences"]')), true);

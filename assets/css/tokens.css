@@ -1,0 +1,157 @@
+/**
+ * lang-learn 設計 Token：純淺色日系文具教室風
+ * 全站所有十六進位色碼（#rrggbb）集中於此檔，其餘樣式表一律透過 CSS 變數引用。
+ */
+
+:root {
+  /* ── 畫布與墨色 ── */
+  --bg: #f4faf5;
+  --dot: #d6eadb;
+  --surface: #ffffff;
+  --surface-2: #edf7f0;
+  --surface-3: #e3f3e8;
+
+  --ink: #3d2e28;
+  --text: #3d2e28;
+  --dim: #5e4f47;
+  --mute: #675850;
+  --ink-dim: #5e4f47;
+  --ink-mute: #675850;
+
+  /* ── 邊框 ── */
+  --border: #c5dccb;
+  --border-soft: #d5e4d9;
+  --border-dash: #cde3d4;
+  --border-strong: #3d2e28;
+
+  /* ── 主強調色：清新薄荷綠（日文與全站預設） ── */
+  --accent: #237447;
+  --accent-fill: #5bbd84;
+  --accent-hover: #49a670;
+  --accent-text: #237447;
+  --accent-ink: #ffffff;
+  --accent-soft: #e3f5ea;
+  --accent-line: #b9dfc6;
+  --mark-hl: #c9efd8;
+  --stripe-a: #63c48c;
+  --stripe-b: #8ad9aa;
+
+  /* ── 狀態語意色（WCAG AA >= 4.5:1） ── */
+  --ok: #207245;
+  --ok-soft: #e4f6ec;
+  --bad: #b5344b;
+  --bad-soft: #fdeef2;
+  --warn: #8c5607;
+  --warn-soft: #fef3cf;
+
+  /* ── 馬卡龍粉彩卡片底色（高明度、零灰濁） ── */
+  --pastel-mint: #e8f6ee;
+  --pastel-sky: #eaf3fd;
+  --pastel-butter: #fef3cf;
+  --pastel-peach: #fdeee0;
+  --pastel-lavender: #f1edfc;
+  --pastel-rose: #fdeef2;
+
+  /* ── 大廳月台路線色（2 條主線） ── */
+  --line-ja: #5bbd84;
+  --line-en: #5c98e8;
+  --line-ja-tag-bg: #f5fbf7;
+  --line-ja-tag-bd: #cde2d3;
+  --line-en-tag-bg: #f3f8fe;
+  --line-en-tag-bd: #c9ddf6;
+
+  /* ── 語法角色色（與 data/shared/roles.js 對應，15% 淺色底對比 >= 4.5:1） ── */
+  --r-subject: #1e6699;
+  --r-verb: #b83750;
+  --r-object: #227548;
+  --r-time: #8c5607;
+  --r-place: #0d706b;
+  --r-adjective: #6d47b0;
+  --r-negation: #b03b19;
+  --r-particle: #8c4e1c;
+  --r-other: #56504b;
+
+  /* ── JLPT 模擬檢定專用色票 ── */
+  --exam-hero-bg: #e8f6ee;
+  --exam-hero-border: #3d2e28;
+  --exam-stamp-pass: #c24b5f;
+  --exam-stamp-fail: #675850;
+  --exam-bar-lang: #5bbd84;
+  --exam-bar-reading: #5c98e8;
+  --exam-bar-listening: #9b7ce8;
+  --exam-note-bg: #fef3cf;
+  --exam-note-border: #3d2e28;
+  --exam-note-title: #8c5607;
+
+  /* ── 描邊與實色硬陰影 ── */
+  --border-w: 2px;
+  --shadow-sm: 0 2px 0 #3d2e28;
+  --shadow-md: 0 3px 0 #3d2e28;
+  --shadow-lg: 0 4px 0 #3d2e28;
+  --shadow-xl: 0 6px 0 #3d2e28;
+  --lift: 0 2px 0 #3d2e28;
+  --lift-lg: 0 4px 0 #3d2e28;
+  --topbar-bg: rgba(244, 250, 245, 0.94);
+  --wotd-cross: rgba(91, 189, 132, 0.22);
+  --empty-box-bg: rgba(232, 246, 238, 0.55);
+  --empty-box-bd: #8ec9a4;
+  --disabled-bd: #cfdbd2;
+  --disabled-fg: #8d9c92;
+
+  /* ── 圓角 ── */
+  --radius-sm: 12px;
+  --radius: 16px;
+  --radius-md: 16px;
+  --radius-lg: 22px;
+  --radius-pill: 999px;
+
+  /* ── 間距尺度 ── */
+  --size-1: 4px;
+  --size-2: 8px;
+  --size-3: 12px;
+  --size-4: 16px;
+  --size-5: 22px;
+  --size-6: 28px;
+  --size-7: 36px;
+  --content-max: 1180px;
+
+  /* ── 字體（純系統圓體／無襯線，零外部請求） ── */
+  --font-main: 'Hiragino Maru Gothic ProN', 'BIZ UDPGothic', 'Yu Gothic UI', 'PingFang TC', 'Noto Sans TC', 'Microsoft JhengHei', ui-rounded, system-ui, sans-serif;
+  --font-body: var(--font-main);
+  --font-display: var(--font-main);
+  --font-mono: ui-monospace, 'Cascadia Mono', 'SFMono-Regular', Consolas, monospace;
+
+  /* ── 字級與動效 ── */
+  --font-size-4: 18px;
+  --font-size-5: 24px;
+  --font-size-6: 30px;
+  --t-fast: 120ms ease;
+  --t: 220ms ease;
+  --ease-out-3: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/**
+ * 英文教室沿用同一套純淺色日系教室結構，將點陣畫布與強調色切換為清新天藍色。
+ */
+body[data-lang='en'] {
+  --bg: #f4f8fd;
+  --dot: #d4e3f6;
+  --surface-2: #edf4fc;
+  --surface-3: #e3eefb;
+  --border: #c1d6ef;
+  --border-soft: #d2e2f5;
+  --border-dash: #c9ddf4;
+  --accent: #225ca4;
+  --accent-fill: #5c98e8;
+  --accent-hover: #4783d4;
+  --accent-text: #225ca4;
+  --accent-soft: #e6f0fd;
+  --accent-line: #b4d0f4;
+  --mark-hl: #cde2fc;
+  --stripe-a: #5c98e8;
+  --stripe-b: #89b7f2;
+  --topbar-bg: rgba(244, 248, 253, 0.94);
+  --wotd-cross: rgba(92, 152, 232, 0.22);
+  --empty-box-bg: rgba(234, 243, 253, 0.55);
+  --empty-box-bd: #8cb7eb;
+}

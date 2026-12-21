@@ -73,7 +73,9 @@ export async function run({ page, context, origin }) {
    */
   const fixture = async ({ holdReady = false, failRead = false, count = 2, lang = 'en' } = {}) => {
     await page.goto(origin + '/__harness__');
-    await page.addStyleTag({ url: origin + '/assets/css/theme.css' });
+    await page.addStyleTag({ url: origin + '/assets/css/tokens.css' });
+    await page.addStyleTag({ url: origin + '/assets/css/base.css' });
+    await page.addStyleTag({ url: origin + '/assets/css/layout-catalog.css' });
     await page.evaluate(async options => {
       const { initVocabPage } = await import('/assets/js/ui/vocab-view.js');
       const { createLearningStore } = await import('/assets/js/ui/platform/learning-store.js');

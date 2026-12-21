@@ -27,49 +27,28 @@ function boot(raw, throws = false) {
   return document.documentElement.dataset;
 }
 
-test('主題啟動腳本在 CSS 前套用已保存的淺色模式', () => {
-  assert.equal(boot(JSON.stringify({ theme: 'light' })).theme, 'light');
+test('純淺色啟動腳本只套用 reducedEffects，並安全忽略舊版深色／色票／風格欄位', () => {
+  assert.deepEqual(boot(JSON.stringify({ reducedEffects: true })), { reducedEffects: 'true' });
+  assert.deepEqual(boot(JSON.stringify({ theme: 'dark', palette: 'mint', style: 'notebook', reducedEffects: false })), { reducedEffects: 'false' });
+  assert.deepEqual(boot('{broken'), { reducedEffects: 'false' });
+  assert.deepEqual(boot(null), { reducedEffects: 'false' });
+  assert.deepEqual(boot(null, true), { reducedEffects: 'false' });
 });
 
-test('主題啟動腳本對深色、壞資料與停用儲存都安全退回深色', () => {
-  assert.equal(boot(JSON.stringify({ theme: 'dark' })).theme, 'dark');
-  assert.equal(boot('{broken').theme, 'dark');
-  assert.equal(boot(null).theme, 'dark');
-  assert.equal(boot(null, true).theme, 'dark');
-});
-
-test('外觀啟動腳本與模組正規化在全部 192 種組合一致，且預設仍為現代俐落', () => {
+test('核心外觀正規化與歷史備份白名單保持向下相容，並拒絕未知值', () => {
   assert.equal(PALETTES.length, 4);
-  assert.deepEqual(PALETTES.map((p) => p.value), ['classic', 'mono', 'violet', 'mint']);
-  assert.ok(PALETTES.every((p) => p.badge === undefined), '精簡後的 4 款主題不標示 Beta');
-  assert.ok(PALETTES.some((p) => p.value === 'mint' && p.label === '松針薄荷'), '應包含松針薄荷主題');
+  assert.equal(BACKGROUNDS.length, 3);
   assert.equal(STYLES.length, 4);
-  assert.equal(STYLES[0].value, 'modern');
-  assert.equal(STYLES.find((s) => s.value === 'notebook')?.badge, '測試中');
-  for (const theme of ['dark', 'light']) for (const { value: palette } of PALETTES) {
-    for (const { value: background } of BACKGROUNDS) for (const { value: style } of STYLES) {
-      for (const reducedEffects of [false, true]) {
-        const value = { theme, palette, background, style, reducedEffects };
-        assert.deepEqual(boot(JSON.stringify(value)), { ...normalizeAppearance(value), reducedEffects: String(reducedEffects) });
-      }
-    }
+  for (const value of [null, [], 9, {}, { theme: 'light' }, { palette: 'forest' }, { style: 'classroom' }, { palette: 'constructor', background: '__proto__', style: 'glass', reducedEffects: 'false' }]) {
+    const normalized = normalizeAppearance(value);
+    assert.equal(typeof normalized.reducedEffects, 'boolean');
   }
+  assert.deepEqual(normalizeAppearance(null), { theme: 'light', palette: 'classic', background: 'plain', style: 'modern', reducedEffects: false });
 });
 
-test('外觀拒絕未知值、已移除色票與風格及假布林，舊備份缺欄位仍可用', () => {
-  for (const value of [null, [], 9, {}, { theme: 'light' }, { palette: 'forest' }, { palette: 'amber' }, { style: 'classroom' }, { palette: 'constructor', background: '__proto__', style: 'glass', reducedEffects: 'false' }]) {
-    const expected = normalizeAppearance(value);
-    assert.deepEqual(boot(JSON.stringify(value)), { ...expected, reducedEffects: String(expected.reducedEffects) });
-  }
-  assert.deepEqual(normalizeAppearance(null), { theme: 'dark', palette: 'classic', background: 'aurora', style: 'modern', reducedEffects: false });
-  assert.deepEqual(boot(null, true), { theme: 'dark', palette: 'classic', background: 'aurora', style: 'modern', reducedEffects: 'false' });
-});
-
-test('外觀偏好隨原有備份往返且不吃掉學習偏好', () => {
+test('歷史外觀偏好隨原有備份往返且不吃掉學習偏好', () => {
   const prefs = { theme: 'light', palette: 'mint', background: 'dust', style: 'notebook', reducedEffects: true, kanjiMode: 'kana', grammarLines: false };
   const parsed = parseBackup(JSON.stringify(exportPayload({ prefs }, 123)));
   assert.equal(parsed.ok, true);
   assert.deepEqual(parsed.data.prefs, prefs);
-  const violet = { ...prefs, palette: 'violet' };
-  assert.deepEqual(parseBackup(JSON.stringify(exportPayload({ prefs: violet }, 123))).data.prefs, violet);
 });

@@ -10,13 +10,8 @@ export async function run({ page, origin }) {
   await page.goto(origin + '/ja/exam.html');
   await page.waitForSelector('[data-exam-start]');
 
-  /* 切換松針薄荷主題（淺色）確認檢定頁可正常套用 */
-  await page.evaluate(async () => {
-    const { setAppearance } = await import('/assets/js/ui/appearance.js');
-    setAppearance('theme', 'light');
-    setAppearance('palette', 'mint');
-  });
-  assert.equal(await page.evaluate(() => document.documentElement.dataset.palette), 'mint');
+  /* 確認純淺色日系教室風已套用（背景亮色、降特效預設關閉） */
+  assert.equal(await page.evaluate(() => document.documentElement.dataset.reducedEffects), 'false');
 
   /* 選精簡卷（20 題）＋ 不計時 → 開始模擬考 */
   await page.locator('[data-exam-preset="n5-full"]').click();

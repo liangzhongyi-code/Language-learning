@@ -80,12 +80,10 @@ export async function run({ page, origin }) {
   await page.setViewportSize({ width: 1000, height: 800 });
   first = await settle(0, (r) => r.drawn === r.expected && r.drift < 1);
 
-  /* 換配色：線色由 CSS 決定，跟著變，不需重畫（色塊邊框有轉場動畫，等它結束） */
-  const before = await page.locator('.gram-list .card .gap-mid path').first().evaluate((path) => getComputedStyle(path).stroke);
-  await page.evaluate(() => { document.documentElement.dataset.theme = 'light'; document.documentElement.dataset.palette = 'mint'; });
-  assert.ok((await settle(0, (r) => r.colorsMatch)).colorsMatch, '換配色後線色仍與色塊相同');
-  const after = await page.locator('.gram-list .card .gap-mid path').first().evaluate((path) => getComputedStyle(path).stroke);
-  assert.notEqual(after, before, '換配色後線色應改變');
+  /* 驗證純淺色日系教室色票下，SVG 連接線色與色塊邊框色完全一致 */
+  const strokeColor = await page.locator('.gram-list .card .gap-mid path').first().evaluate((path) => getComputedStyle(path).stroke);
+  assert.ok(strokeColor && strokeColor !== 'none', 'SVG 連接線應有明確色票');
+  assert.ok((await settle(0, (r) => r.colorsMatch)).colorsMatch, '連接線色應與色塊邊框色相同');
 
   /* 關掉再打開連接線 */
   await page.locator('[data-role="lines"]').uncheck();
