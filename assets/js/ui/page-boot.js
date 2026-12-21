@@ -34,7 +34,7 @@ async function boot() {
     import('./stats-view.js').then(({ renderLangStats }) => renderLangStats(document.getElementById('stats'), lang))
       .catch(() => { document.getElementById('stats').textContent = '統計暫時無法載入，重新整理後重試；紀錄沒有刪除。'; });
   }
-  const catalog = ['home', 'quiz', 'daily', 'vocab', 'grammar', 'library', 'reading', 'exam', 'speaking'].includes(page)
+  const catalog = ['home', 'quiz', 'daily', 'vocab', 'grammar', 'library', 'reading', 'videos', 'exam', 'speaking'].includes(page)
     ? await import('../data/catalog.js') : {};
   const { CATALOG_META, loadWords, loadDataset } = catalog;
   const loadWordsFor = (code) => loadWords(code);
@@ -95,6 +95,10 @@ async function boot() {
       import('./reading-view.js'), import('../data/ja/readings.js'), import('../data/ja/reading-kana.js'),
       import('../data/ja/kanji.js'), loadWordsFor(lang)]);
     initReadingPage({ ...args, readings, readingKana, kanji, words });
+  } else if (page === 'videos' && lang === 'ja') {
+    const [{ initVideoPage }, { videos }, { kanji }, words] = await Promise.all([
+      import('./video-view.js'), import('../data/ja/videos.js'), import('../data/ja/kanji.js'), loadWordsFor(lang)]);
+    initVideoPage({ ...args, builtinVideos: videos, kanji, words });
   } else if (page === 'exam' && lang === 'ja') {
     const { initExamPage } = await import('./exam-view.js');
     initExamPage({ ...args, loadDataset });

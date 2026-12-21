@@ -1,0 +1,630 @@
+/**
+ * 版型樣式：影片嵌入與歌詞教學工作區（KAI Loop 風格融合純淺色日系文具教室）
+ * 適用頁面：ja/videos.html（預留 en/videos.html）
+ * 所有色碼均引用 tokens.css 變數，嚴格零硬編碼色碼。
+ */
+
+/* ── 影片庫首頁 ── */
+.vid-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+.vid-toolbar-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.vid-sec-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 22px 0 12px;
+}
+
+.vid-sec-head h2 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 900;
+  padding-left: 12px;
+  border-left: 5px solid var(--accent-fill);
+  color: var(--ink);
+}
+
+.vid-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr));
+  gap: 14px;
+}
+
+.vid-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px 18px;
+  background: var(--surface);
+  border: 2px solid var(--border-strong);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-sm);
+  transition: transform var(--t-fast), box-shadow var(--t-fast);
+}
+
+.vid-card:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-md);
+}
+
+.vid-card.is-demo {
+  background: var(--pastel-mint);
+}
+
+.vid-card-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.vid-card-title {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 900;
+  line-height: 1.35;
+  color: var(--ink);
+}
+
+.vid-card-artist {
+  margin: 2px 0 0;
+  font-size: 13.5px;
+  color: var(--dim);
+}
+
+.vid-card-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.vid-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: auto;
+  padding-top: 6px;
+  border-top: 1.5px dashed var(--border-dash);
+}
+
+/* ── 雙欄學習工作區 ── */
+.vid-top-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.vid-top-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.vid-top-title {
+  margin: 0;
+  font-size: 19px;
+  font-weight: 900;
+  color: var(--ink);
+}
+
+.vid-workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  gap: 18px;
+  align-items: start;
+}
+
+.vid-left {
+  position: sticky;
+  top: 76px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.vid-player-card {
+  padding: 14px;
+}
+
+.vid-stage {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  background: var(--surface-2);
+  border: 2px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+}
+
+.vid-yt-mount,
+.vid-stage iframe {
+  width: 100%;
+  height: 100%;
+  border: 0;
+  display: block;
+}
+
+.vid-demo-stage {
+  width: 100%;
+  height: 100%;
+  padding: 20px 22px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  background: var(--pastel-mint);
+}
+
+.vid-demo-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--accent);
+  background: var(--surface);
+  border: 1.5px solid var(--border-strong);
+  padding: 3px 10px;
+  border-radius: var(--radius-pill);
+  align-self: flex-start;
+}
+
+.vid-demo-line {
+  margin: 8px 0;
+  font-size: clamp(19px, 2.3vw, 25px);
+  font-weight: 900;
+  line-height: 1.5;
+  color: var(--ink);
+}
+
+.vid-demo-zh {
+  margin: 0;
+  font-size: 14.5px;
+  color: var(--dim);
+}
+
+.vid-demo-progress {
+  height: 8px;
+  background: var(--surface);
+  border: 1.5px solid var(--border-strong);
+  border-radius: var(--radius-pill);
+  overflow: hidden;
+}
+
+.vid-demo-progress > i {
+  display: block;
+  height: 100%;
+  background: var(--accent-fill);
+  transition: width 100ms linear;
+}
+
+/* ── 播放控制列 ── */
+.vid-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.vid-time-pill {
+  margin-left: auto;
+  font-family: var(--font-mono);
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--ink);
+  background: var(--surface-2);
+  border: 1.5px solid var(--border-strong);
+  border-radius: var(--radius-pill);
+  padding: 4px 10px;
+}
+
+.vid-rates,
+.vid-toggles {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1.5px dashed var(--border-dash);
+}
+
+.vid-toggles-label {
+  font-size: 12.5px;
+  font-weight: 800;
+  color: var(--dim);
+  margin-right: 4px;
+}
+
+.vid-shortcuts {
+  margin: 10px 0 0;
+  font-size: 12.5px;
+  color: var(--mute);
+}
+
+.vid-shortcuts kbd {
+  display: inline-block;
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  font-weight: 800;
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: var(--surface-2);
+  border: 1.5px solid var(--border-strong);
+  color: var(--ink);
+}
+
+/* ── 當前句文法與單句跟讀面板 ── */
+.vid-active-panel {
+  padding: 14px 16px;
+  background: var(--pastel-butter);
+}
+
+.vid-active-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.vid-active-note {
+  margin: 6px 0 0;
+  font-size: 14px;
+  color: var(--ink);
+  line-height: 1.6;
+}
+
+.vid-speak-box {
+  margin-top: 10px;
+  padding: 12px 14px;
+  background: var(--surface);
+  border: 2px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+}
+
+.vid-speak-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.vid-speak-tokens {
+  margin: 8px 0 4px;
+  font-size: 18px;
+  font-weight: 800;
+  line-height: 1.6;
+}
+
+.vid-speak-tokens .is-ok {
+  color: var(--ok);
+}
+
+.vid-speak-tokens .is-miss {
+  color: var(--bad);
+  text-decoration: underline wavy var(--bad);
+}
+
+/* ── 點詞查字典與收藏卡片 ── */
+.vid-lookup-card {
+  padding: 14px 16px;
+  background: var(--pastel-sky);
+}
+
+.vid-lookup-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 8px;
+}
+
+.vid-lookup-word {
+  font-size: 20px;
+  font-weight: 900;
+  color: var(--ink);
+}
+
+.vid-lookup-list {
+  margin: 6px 0 0;
+  padding-left: 18px;
+  font-size: 14px;
+}
+
+.vid-lookup-card [data-vid-fav][aria-pressed='true'] {
+  background: var(--pastel-butter);
+  color: var(--warn);
+}
+
+/* ── 右側逐句歌詞清單 ── */
+.vid-lyrics-card {
+  padding: 14px;
+}
+
+.vid-lyrics-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.vid-lyrics-head h2 {
+  margin: 0;
+  font-size: 16.5px;
+  font-weight: 900;
+}
+
+.vid-cues {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: calc(100vh - 170px);
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
+.vid-cue {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 11px 13px;
+  background: var(--surface);
+  border: 2px solid var(--border);
+  border-radius: var(--radius-sm);
+  transition: border-color var(--t-fast), background var(--t-fast);
+}
+
+.vid-cue.is-active {
+  background: var(--accent-soft);
+  border-color: var(--border-strong);
+  border-left: 6px solid var(--accent-fill);
+  box-shadow: var(--shadow-sm);
+}
+
+.vid-cue-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.vid-cue-jump {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  font-weight: 800;
+  background: var(--surface-2);
+  border: 1.5px solid var(--border-strong);
+  border-radius: var(--radius-pill);
+  color: var(--ink);
+}
+
+button.vid-cue-jump {
+  cursor: pointer;
+}
+
+.vid-cue.is-active .vid-cue-jump {
+  background: var(--accent-fill);
+  color: var(--accent-ink);
+}
+
+.vid-cue-tools {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.vid-cue-text {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 800;
+  line-height: 1.9;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+.vid-cues.hide-ruby rt {
+  display: none;
+}
+
+.vid-word-btn {
+  appearance: none;
+  background: transparent;
+  border: 0;
+  border-bottom: 2px dashed var(--accent);
+  padding: 0 2px;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  border-radius: 4px;
+}
+
+.vid-word-btn:hover,
+.vid-word-btn:focus-visible {
+  background: var(--pastel-butter);
+}
+
+.vid-cue-zh {
+  margin: 0;
+  font-size: 14px;
+  color: var(--dim);
+  line-height: 1.55;
+}
+
+.vid-cue-note {
+  margin: 0;
+  font-size: 13px;
+  color: var(--accent);
+  background: var(--surface-2);
+  padding: 5px 9px;
+  border-radius: 8px;
+}
+
+.vid-blur {
+  filter: blur(5px);
+  user-select: none;
+  transition: filter var(--t-fast);
+}
+
+.vid-cue-text.vid-blur .vid-word-btn {
+  pointer-events: none;
+}
+
+.vid-cue.is-revealed .vid-blur {
+  filter: none;
+  user-select: text;
+}
+
+.vid-cue.is-revealed .vid-cue-text .vid-word-btn {
+  pointer-events: auto;
+}
+
+.vid-notice-bad {
+  background: var(--bad-soft);
+  border-color: var(--bad);
+  color: var(--bad);
+}
+
+/* ── 新增／編輯表單 ── */
+.vid-form-card {
+  max-width: 820px;
+  margin: 0 auto;
+  padding: 22px 24px;
+}
+
+.vid-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.vid-field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin-bottom: 12px;
+}
+
+.vid-field label {
+  font-size: 13.5px;
+  font-weight: 800;
+  color: var(--ink);
+}
+
+.vid-field input,
+.vid-field select,
+.vid-field textarea {
+  width: 100%;
+  padding: 9px 12px;
+  background: var(--surface);
+  border: 2px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  font-size: 14.5px;
+  color: var(--ink);
+}
+
+.vid-field textarea {
+  min-height: 220px;
+  font-family: var(--font-mono);
+  font-size: 13.5px;
+  line-height: 1.6;
+  resize: vertical;
+}
+
+.vid-preview-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 12px;
+  border-radius: var(--radius-pill);
+  font-size: 13px;
+  font-weight: 800;
+  background: var(--surface-2);
+  border: 1.5px solid var(--border-strong);
+}
+
+.vid-preview-pill.is-ok {
+  background: var(--ok-soft);
+  color: var(--ok);
+}
+
+.vid-preview-pill.is-bad {
+  background: var(--bad-soft);
+  color: var(--bad);
+}
+
+/* ── Tap-to-Sync 節拍對時器 ── */
+.vid-sync-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 14px;
+  background: var(--pastel-peach);
+  border: 2px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  margin-top: 10px;
+}
+
+.vid-cue.is-sync-next {
+  background: var(--pastel-butter);
+  border-color: var(--border-strong);
+  border-left: 6px solid var(--warn);
+}
+
+.vid-cue.is-sync-done {
+  background: var(--ok-soft);
+}
+
+@media (max-width: 900px) {
+  .vid-workspace {
+    grid-template-columns: 1fr;
+  }
+  .vid-left {
+    position: static;
+  }
+  .vid-cues {
+    max-height: none;
+  }
+  .vid-form-grid {
+    grid-template-columns: 1fr;
+  }
+  .vid-demo-stage {
+    padding: 12px 14px;
+  }
+  .vid-demo-line {
+    font-size: 17px;
+    margin: 4px 0;
+  }
+  .vid-demo-zh {
+    font-size: 13px;
+  }
+}

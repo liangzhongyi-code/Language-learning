@@ -20,7 +20,8 @@ export function sentenceSegments(text, ruby = []) {
   const segments = [];
   let cursor = 0;
   for (const r of ruby) {
-    const at = text.indexOf(r.text, cursor);
+    const hinted = Number.isInteger(r.at) && r.at >= cursor && text.startsWith(r.text, r.at) ? r.at : -1;
+    const at = hinted >= 0 ? hinted : text.indexOf(r.text, cursor);
     if (at < 0) continue;
     if (at > cursor) segments.push({ text: text.slice(cursor, at), at: cursor });
     segments.push({ text: r.text, reading: r.reading, at });
@@ -54,7 +55,7 @@ const commonPrefix = (a, b) => {
  * 片段後面緊接的假名若不是助詞，就是送假名（出て、歩いて），這時該找動詞或形容詞，
  * 不能被同字的名詞（出、歩）搶走。
  */
-const PARTICLES = new Set(['は', 'が', 'を', 'に', 'で', 'と', 'も', 'の', 'へ', 'や', 'か', 'ね', 'よ', 'ま', 'さ']);
+const PARTICLES = new Set(['は', 'が', 'を', 'に', 'で', 'と', 'も', 'の', 'へ', 'や', 'か', 'ね', 'よ', 'さ']);
 
 /**
  * 從句子的 at 位置找題庫裡的詞。chunk 是這個位置的漢字片段，reading 是它在這句裡的讀音。
@@ -62,8 +63,10 @@ const PARTICLES = new Set(['は', 'が', 'を', 'に', 'で', 'と', 'も', 'の
  * 讀音對不上的詞一律不採用：十分 在「十分ぐらい」唸 じゅっぷん，不能查成 じゅうぶん（足夠）。
  */
 export function lookupWord(index, text, at, chunk, reading = '') {
-  const after = text[at + chunk.length];
-  const inflected = isKana(after) && !PARTICLES.has(after);
+  const afterPos = at + chunk.length;
+  const after = text[afterPos];
+  const isMadeParticle = text.startsWith('まで', afterPos);
+  const inflected = isKana(after) && !PARTICLES.has(after) && !isMadeParticle;
   const starts = [at];
   if (at > 0 && ['お', 'ご'].includes(text[at - 1])) starts.unshift(at - 1);
   let best = null;
