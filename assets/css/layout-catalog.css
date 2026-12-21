@@ -30,6 +30,8 @@
   border-radius: var(--radius);
   box-shadow: var(--shadow-sm);
   min-width: 0;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 108px;
   transition: transform var(--t-fast), box-shadow var(--t-fast);
 }
 

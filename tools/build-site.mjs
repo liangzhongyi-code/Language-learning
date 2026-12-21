@@ -30,7 +30,11 @@ export const SITE_ENTRIES = [
 export const SITE_GENERATED = ['_headers'];
 
 export const HEADERS_CONTENT = [
+  '/*',
+  '  Cache-Control: public, max-age=60, s-maxage=300, stale-while-revalidate=86400',
+  '',
   '/assets/*',
+  '  ! Cache-Control',
   '  Cache-Control: public, max-age=600, stale-while-revalidate=86400',
   '',
   '/assets/js/data/*',

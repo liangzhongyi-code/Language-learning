@@ -14,11 +14,18 @@ import { renderLegacyBanner } from './legacy-banner.js';
 
 function addCloudAccount(root) {
   if (cloudMode(window.location.origin, CLOUD_CONFIG) !== 'cloud') return;
-  const host = document.createElement('div');
-  host.dataset.cloudAccount = '';
-  document.querySelector('.topbar-right')?.prepend(host);
-  void import('./cloud-view.js').then(({ mountCloudView }) => mountCloudView(host, { root }))
-    .catch(() => { host.textContent = '雲端暫時無法使用；仍可在本機學習。'; });
+  const mount = () => {
+    const host = document.createElement('div');
+    host.dataset.cloudAccount = '';
+    document.querySelector('.topbar-right')?.prepend(host);
+    void import('./cloud-view.js').then(({ mountCloudView }) => mountCloudView(host, { root }))
+      .catch(() => { host.textContent = '雲端暫時無法使用；仍可在本機學習。'; });
+  };
+  if (document.prerendering) {
+    document.addEventListener('prerenderingchange', mount, { once: true });
+  } else {
+    mount();
+  }
 }
 
 /**
@@ -74,8 +81,10 @@ function normalizeCloudLinks() {
 
 /**
  * 啟用瀏覽器原生 Speculation Rules（Chromium 支援，其餘瀏覽器安全忽略）：
- * 游標停留在站內連結或按下時才觸發（moderate），不預先浪費流量；
- * 純閱讀／查詢頁允許背景預渲染，具寫入副作用的頁面僅預抓 HTML。
+ * 1. 核心導覽分頁（.tabs a）與大廳路線卡（.line-card）以 immediate 立刻在背景預抓 HTML，
+ *    無論桌機冷點擊或手機觸控都能省下一次完整網路往返（僅 2～5 個 2–4 KB HTML）。
+ * 2. 其餘站內連結在游標停留或按下時預抓（moderate），不預先浪費流量。
+ * 3. 各語言常用頁面於游標停留或按下時預渲染（prerender），達成近零延遲切頁。
  */
 function installSpeculationRules() {
   if (typeof HTMLScriptElement === 'undefined' || !HTMLScriptElement.supports?.('speculationrules')) return;
@@ -84,34 +93,129 @@ function installSpeculationRules() {
   const script = document.createElement('script');
   script.type = 'speculationrules';
   script.textContent = JSON.stringify({
-    prefetch: [{
-      where: {
-        and: [
-          { href_matches: '/*' },
-          { not: { href_matches: '/api/*' } },
-          { not: { href_matches: '/admin*' } },
-        ],
+    prefetch: [
+      {
+        where: {
+          and: [
+            { selector_matches: '.tabs a[href], .line-card[href]' },
+            { not: { selector_matches: '[aria-current="page"]' } },
+            { not: { href_matches: '/api/*' } },
+            { not: { href_matches: '/admin*' } },
+          ],
+        },
+        eagerness: 'immediate',
       },
-      eagerness: 'moderate',
-    }],
+      {
+        where: {
+          and: [
+            { href_matches: '/*' },
+            { not: { href_matches: '/api/*' } },
+            { not: { href_matches: '/admin*' } },
+          ],
+        },
+        eagerness: 'moderate',
+      },
+    ],
     prerender: [{
       where: {
-        or: [
-          { href_matches: '/*/kana*' },
-          { href_matches: '/*/kanji*' },
-          { href_matches: '/*/vocabulary*' },
-          { href_matches: '/*/grammar*' },
-          { href_matches: '/*/reading*' },
-          { href_matches: '/*/guide*' },
-          { href_matches: '/*/alphabet*' },
-          { href_matches: '/help*' },
-          { href_matches: '/privacy*' },
+        and: [
+          {
+            or: [
+              { href_matches: '/ja/' },
+              { href_matches: '/ja/kana*' },
+              { href_matches: '/ja/kanji*' },
+              { href_matches: '/ja/vocabulary*' },
+              { href_matches: '/ja/grammar*' },
+              { href_matches: '/ja/reading*' },
+              { href_matches: '/ja/guide*' },
+              { href_matches: '/ja/quiz*' },
+              { href_matches: '/ja/history*' },
+              { href_matches: '/ja/speaking*' },
+              { href_matches: '/ja/exam*' },
+              { href_matches: '/ja/practice*' },
+              { href_matches: '/ja/daily*' },
+              { href_matches: '/ja/library*' },
+              { href_matches: '/en/' },
+              { href_matches: '/en/alphabet*' },
+              { href_matches: '/en/vocabulary*' },
+              { href_matches: '/en/grammar*' },
+              { href_matches: '/en/quiz*' },
+              { href_matches: '/en/history*' },
+              { href_matches: '/en/speaking*' },
+              { href_matches: '/en/practice*' },
+              { href_matches: '/en/daily*' },
+              { href_matches: '/en/library*' },
+              { href_matches: '/help*' },
+              { href_matches: '/privacy*' },
+            ],
+          },
+          { not: { selector_matches: '[aria-current="page"]' } },
         ],
       },
       eagerness: 'moderate',
     }],
   });
   document.head.appendChild(script);
+}
+
+/**
+ * 僅在雲端正式站、頁面完成載入且閒置後，低優先權溫熱全站其餘版型 CSS 與核心分頁腳本進瀏覽器 HTTP 快取，
+ * 避免使用者首次點擊其他分頁時還得等待第二次網路往返下載 layout-*.css 與 *-view.js。
+ * 同一分頁生命週期只溫熱一次，且在省流量模式或背景預渲染狀態下略過。
+ */
+function warmCoreAssets(prefix) {
+  if (!isCloudSite() || typeof fetch !== 'function' || document.prerendering) return;
+  if (typeof navigator !== 'undefined' && navigator.connection?.saveData) return;
+  const WARM_KEY = 'lang-learn.warmed.v1';
+  try {
+    if (window.sessionStorage?.getItem(WARM_KEY) === '1') return;
+  } catch {
+    /* 無痕或停用 storage 時退回記憶體旗標 */
+  }
+  const run = () => {
+    try { window.sessionStorage?.setItem(WARM_KEY, '1'); } catch { /* 略過 */ }
+    const loaded = new Set(
+      [...document.querySelectorAll('link[rel="stylesheet"], link[rel="modulepreload"]')]
+        .map((el) => { try { return new URL(el.href, document.baseURI).pathname; } catch { return ''; } })
+        .filter(Boolean),
+    );
+    const targets = [
+      'assets/css/layout-home.css',
+      'assets/css/layout-phonetics.css',
+      'assets/css/layout-catalog.css',
+      'assets/css/layout-quiz.css',
+      'assets/css/layout-progress.css',
+      'assets/js/data/catalog.js',
+      'assets/js/ui/speech.js',
+      'assets/js/ui/kana-view.js',
+      'assets/js/ui/kana-chart.js',
+      'assets/js/ui/vocab-view.js',
+      'assets/js/ui/grammar-view.js',
+      'assets/js/ui/quiz-view.js',
+      'assets/js/ui/history-view.js',
+      'assets/js/ui/stats-view.js',
+      'assets/js/ui/today-card.js',
+    ];
+    for (const rel of targets) {
+      let url;
+      try {
+        url = new URL(`${prefix}${rel}`, document.baseURI);
+      } catch {
+        continue;
+      }
+      if (loaded.has(url.pathname)) continue;
+      void fetch(url.href, { priority: 'low', credentials: 'same-origin' }).catch(() => {});
+    }
+  };
+  const schedule = () => {
+    if (typeof window.requestIdleCallback === 'function') {
+      window.requestIdleCallback(run, { timeout: 1500 });
+    } else {
+      window.setTimeout(run, 400);
+    }
+  };
+  if (document.readyState === 'complete') schedule();
+  else window.addEventListener('load', schedule, { once: true });
 }
 
 /**
@@ -234,6 +338,7 @@ export function renderNav() {
   addCloudAccount('../');
   normalizeCloudLinks();
   installSpeculationRules();
+  warmCoreAssets('../');
 }
 
 /**
@@ -264,4 +369,5 @@ export function renderRootNav(currentKey, { account = true } = {}) {
   if (account) addCloudAccount('./');
   normalizeCloudLinks();
   installSpeculationRules();
+  warmCoreAssets('./');
 }

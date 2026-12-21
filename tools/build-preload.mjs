@@ -1,8 +1,8 @@
 /**
- * 為每頁產生 <head> 最前面的預載區塊：頁面啟動會用到的程式模組全部列成 <link rel="modulepreload">，
- * 讓瀏覽器讀到 HTML 就一次平行下載，不必等上一層模組下載完才發現下一層（線上每層一次往返）。
+ * 為每頁產生 <head> 內的預載區塊（緊接在樣式表之後）：頁面啟動會用到的程式模組全部列成 <link rel="modulepreload">，
+ * 讓關鍵渲染 CSS 取得最高下載優先權後，瀏覽器緊接著一次平行下載所有相依模組，不必等上一層模組下載完才發現下一層。
  * 題庫也一併預載：單字、單字簿、文法頁固定的題庫直接寫成 <link>；首頁、今日、測驗頁依已存級別或網址題源才知道，
- * 由內嵌的 assets/js/ui/data-preload.js 當下判斷。區塊放在 theme-boot 之前，內嵌腳本不必等任何下載。
+ * 由內嵌的 assets/js/ui/data-preload.js 當下判斷。
  * --check 只核對，不寫入；只改寫自己帶標記的區塊。
  */
 import { readFile, writeFile } from 'node:fs/promises';
@@ -97,9 +97,13 @@ for (const name of manifest.pages) {
     if (stop < 0) throw new Error(`${name} 的 build-preload 區塊沒有結尾標記`);
     rest = html.slice(0, begin) + html.slice(stop + END.length).replace(/^\r?\n/, '');
   }
-  const anchor = rest.match(/<script src="[^"]*theme-boot\.js"><\/script>/);
-  if (!anchor) throw new Error(`${name} 找不到 theme-boot.js，無法插入預載區塊`);
-  const next = rest.slice(0, anchor.index) + block + eol + rest.slice(anchor.index);
+  const stylesheets = [...rest.matchAll(/<link\b[^>]*\brel="stylesheet"[^>]*>\r?\n?/g)];
+  const lastSheet = stylesheets.at(-1);
+  if (!lastSheet) throw new Error(`${name} 找不到 stylesheet，無法插入預載區塊`);
+  const insertAt = lastSheet.index + lastSheet[0].length;
+  const prefix = rest.slice(0, insertAt);
+  const sepEol = /\r?\n$/.test(prefix) ? '' : eol;
+  const next = prefix + sepEol + block + eol + rest.slice(insertAt);
   if (next === html) continue;
   if (check) stale.push(name);
   else await writeFile(file, next);
