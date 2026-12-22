@@ -1,0 +1,670 @@
+mod state;
+
+use serde::Serialize;
+use state::{
+    allowed_widget_url, clamp_to_work_area, corner_position, load_prefs, save_prefs, WidgetMode,
+    WidgetPrefs, ALLOWED_SHORTCUTS, RELEASE_PAGE_URL, REMOTE_HOME_URL, REMOTE_WIDGET_URL,
+};
+use std::path::PathBuf;
+use std::sync::Mutex;
+use tauri::menu::{MenuBuilder, MenuItemBuilder};
+use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
+use tauri::{AppHandle, LogicalSize, Manager, PhysicalPosition, WebviewWindow, WindowEvent};
+use tauri_plugin_autostart::{MacosLauncher, ManagerExt as AutostartExt};
+use tauri_plugin_global_shortcut::{GlobalShortcutExt, Shortcut, ShortcutState};
+use tauri_plugin_opener::OpenerExt;
+use tauri_plugin_updater::UpdaterExt;
+
+/// 僅在官方 Workers 網域與本機啟動頁注入薄橋接 API，不暴露 window.__TAURI__，
+/// 避免觸發網站的離線 SQLite 原生偵測，也不讓第三方（例如 Google 登入頁）取得任何 IPC 權限。
+const BRIDGE_INIT_SCRIPT: &str = r#"
+(() => {
+  const origin = window.location && window.location.origin;
+  const trusted = origin === 'https://lang-learn.lang-learn.workers.dev'
+    || origin === 'http://tauri.localhost'
+    || origin === 'https://tauri.localhost'
+    || origin === 'tauri://localhost';
+  if (!trusted) return;
+  if (window.__LANG_LEARN_WIDGET__) return;
+  Object.defineProperty(window, '__LANG_LEARN_WIDGET__', {
+    configurable: false,
+    enumerable: false,
+    writable: false,
+    value: Object.freeze({
+      invoke(cmd, args = {}) {
+        const internals = window.__TAURI_INTERNALS__;
+        if (!internals || typeof internals.invoke !== 'function') {
+          return Promise.reject(new Error('Desktop bridge unavailable'));
+        }
+        return internals.invoke(cmd, args);
+      },
+    }),
+  });
+})();
+"#;
+
+struct ManagedState {
+    prefs_path: PathBuf,
+    prefs: Mutex<WidgetPrefs>,
+    current_mode: Mutex<WidgetMode>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct DesktopStateDto {
+    version: String,
+    mode: String,
+    always_on_top: bool,
+    shortcut: String,
+    autostart: bool,
+    release_url: String,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct UpdateCheckDto {
+    available: bool,
+    current_version: String,
+    version: Option<String>,
+    notes: Option<String>,
+    release_url: String,
+    error: Option<String>,
+}
+
+fn ensure_trusted_caller(window: &WebviewWindow) -> Result<(), String> {
+    let url = window.url().map_err(|_| "無法識別呼叫來源。".to_string())?;
+    let ok = matches!(
+        (url.scheme(), url.host_str()),
+        ("tauri", Some("localhost"))
+            | ("http", Some("tauri.localhost"))
+            | ("https", Some("tauri.localhost"))
+            | ("https", Some("lang-learn.lang-learn.workers.dev"))
+    );
+    if !ok {
+        return Err("只允許本機啟動頁與官方學習網站呼叫桌寵指令。".into());
+    }
+    Ok(())
+}
+
+fn emit_frontend_event(window: &WebviewWindow, json_detail: &str) {
+    let script = format!(
+        "window.dispatchEvent(new CustomEvent('lang-learn:desktop-event', {{ detail: {} }}));",
+        json_detail
+    );
+    let _ = window.eval(&script);
+}
+
+fn persist_prefs(app: &AppHandle) {
+    let state = app.state::<ManagedState>();
+    let snapshot = state.prefs.lock().map(|g| g.clone()).ok();
+    if let Some(prefs) = snapshot {
+        let _ = save_prefs(&state.prefs_path, &prefs);
+    }
+}
+
+fn snap_window_to_corner(window: &WebviewWindow, corner: &str) -> Result<(), String> {
+    let monitor = window
+        .current_monitor()
+        .map_err(|e| e.to_string())?
+        .or_else(|| window.primary_monitor().ok().flatten())
+        .ok_or_else(|| "找不到顯示器資訊。".to_string())?;
+    let work = monitor.work_area();
+    let size = window.outer_size().map_err(|e| e.to_string())?;
+    let scale = monitor.scale_factor();
+    let margin = (16.0 * scale).round() as i32;
+    let (x, y) = corner_position(
+        corner,
+        work.position.x,
+        work.position.y,
+        work.size.width as i32,
+        work.size.height as i32,
+        size.width as i32,
+        size.height as i32,
+        margin,
+    );
+    window
+        .set_position(PhysicalPosition::new(x, y))
+        .map_err(|e| e.to_string())?;
+    Ok(())
+}
+
+fn apply_mode(app: &AppHandle, window: &WebviewWindow, mode: WidgetMode) -> Result<(), String> {
+    let state = app.state::<ManagedState>();
+    let prev_mode = *state.current_mode.lock().map_err(|_| "狀態鎖定失敗")?;
+
+    // 記錄切換前的右下角錨點，讓「桌寵 ↔ 迷你」縮放時原地貼角展開不跳走
+    let prev_anchor = if prev_mode != WidgetMode::Full && mode != WidgetMode::Full {
+        match (window.outer_position(), window.outer_size()) {
+            (Ok(pos), Ok(sz)) => Some((pos.x + sz.width as i32, pos.y + sz.height as i32)),
+            _ => None,
+        }
+    } else {
+        None
+    };
+
+    let (w, h) = mode.logical_size();
+    let is_full = mode == WidgetMode::Full;
+    let _ = window.set_decorations(is_full);
+    let _ = window.set_resizable(is_full);
+    let _ = window.set_skip_taskbar(!is_full);
+    window
+        .set_size(LogicalSize::new(w, h))
+        .map_err(|e| e.to_string())?;
+
+    if is_full {
+        let _ = window.set_always_on_top(false);
+        let _ = window.center();
+    } else {
+        let pinned = state.prefs.lock().map(|p| p.always_on_top).unwrap_or(true);
+        let _ = window.set_always_on_top(pinned);
+        if let (Some((anchor_right, anchor_bottom)), Ok(new_sz)) =
+            (prev_anchor, window.outer_size())
+        {
+            if let Ok(Some(monitor)) = window.current_monitor() {
+                let work = monitor.work_area();
+                let target_x = anchor_right - new_sz.width as i32;
+                let target_y = anchor_bottom - new_sz.height as i32;
+                let (cx, cy) = clamp_to_work_area(
+                    target_x,
+                    target_y,
+                    work.position.x,
+                    work.position.y,
+                    work.size.width as i32,
+                    work.size.height as i32,
+                    new_sz.width as i32,
+                    new_sz.height as i32,
+                );
+                let _ = window.set_position(PhysicalPosition::new(cx, cy));
+            }
+        }
+    }
+
+    if let Ok(mut cm) = state.current_mode.lock() {
+        *cm = mode;
+    }
+    if !is_full {
+        if let Ok(mut prefs) = state.prefs.lock() {
+            prefs.mode = mode.as_str().to_string();
+            if let Ok(pos) = window.outer_position() {
+                prefs.x = Some(pos.x);
+                prefs.y = Some(pos.y);
+            }
+        }
+        persist_prefs(app);
+    }
+    Ok(())
+}
+
+fn toggle_visibility(app: &AppHandle) {
+    let Some(window) = app.get_webview_window("main") else {
+        return;
+    };
+    let visible = window.is_visible().unwrap_or(false);
+    let minimized = window.is_minimized().unwrap_or(false);
+    if visible && !minimized {
+        let _ = window.hide();
+    } else {
+        let _ = window.unminimize();
+        let _ = window.show();
+        let _ = window.set_focus();
+    }
+}
+
+fn register_shortcut(app: &AppHandle, shortcut_str: &str) -> Result<(), String> {
+    let shortcut: Shortcut = shortcut_str
+        .parse()
+        .map_err(|_| format!("無效的快捷鍵格式：{shortcut_str}"))?;
+    app.global_shortcut()
+        .on_shortcut(shortcut, |app_handle, _shortcut, event| {
+            if event.state() == ShortcutState::Pressed {
+                toggle_visibility(app_handle);
+            }
+        })
+        .map_err(|e| format!("註冊快捷鍵失敗（可能已被其他程式佔用）：{e}"))
+}
+
+#[tauri::command]
+fn widget_get_state(app: AppHandle, window: WebviewWindow) -> Result<DesktopStateDto, String> {
+    ensure_trusted_caller(&window)?;
+    let state = app.state::<ManagedState>();
+    let prefs = state.prefs.lock().map_err(|_| "讀取設定失敗")?.clone();
+    let mode = state
+        .current_mode
+        .lock()
+        .map(|m| m.as_str().to_string())
+        .unwrap_or_else(|_| prefs.mode.clone());
+    let autostart = app.autolaunch().is_enabled().unwrap_or(false);
+    Ok(DesktopStateDto {
+        version: app.package_info().version.to_string(),
+        mode,
+        always_on_top: prefs.always_on_top,
+        shortcut: prefs.shortcut,
+        autostart,
+        release_url: RELEASE_PAGE_URL.to_string(),
+    })
+}
+
+#[tauri::command]
+fn widget_set_mode(app: AppHandle, window: WebviewWindow, mode: String) -> Result<(), String> {
+    ensure_trusted_caller(&window)?;
+    apply_mode(&app, &window, WidgetMode::from_str(&mode))
+}
+
+#[tauri::command]
+fn widget_snap_corner(
+    app: AppHandle,
+    window: WebviewWindow,
+    corner: String,
+) -> Result<(), String> {
+    ensure_trusted_caller(&window)?;
+    snap_window_to_corner(&window, &corner)?;
+    let state = app.state::<ManagedState>();
+    if let (Ok(pos), Ok(mut prefs)) = (window.outer_position(), state.prefs.lock()) {
+        prefs.x = Some(pos.x);
+        prefs.y = Some(pos.y);
+    }
+    persist_prefs(&app);
+    Ok(())
+}
+
+#[tauri::command]
+fn widget_set_always_on_top(
+    app: AppHandle,
+    window: WebviewWindow,
+    enabled: bool,
+) -> Result<(), String> {
+    ensure_trusted_caller(&window)?;
+    window
+        .set_always_on_top(enabled)
+        .map_err(|e| e.to_string())?;
+    let state = app.state::<ManagedState>();
+    if let Ok(mut prefs) = state.prefs.lock() {
+        prefs.always_on_top = enabled;
+    }
+    persist_prefs(&app);
+    Ok(())
+}
+
+#[tauri::command]
+fn widget_hide(window: WebviewWindow) -> Result<(), String> {
+    ensure_trusted_caller(&window)?;
+    window.hide().map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn widget_start_drag(window: WebviewWindow) -> Result<(), String> {
+    ensure_trusted_caller(&window)?;
+    window.start_dragging().map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn widget_set_shortcut(
+    app: AppHandle,
+    window: WebviewWindow,
+    shortcut: String,
+) -> Result<(), String> {
+    ensure_trusted_caller(&window)?;
+    if !ALLOWED_SHORTCUTS.contains(&shortcut.as_str()) {
+        return Err("不支援此快捷鍵組合。".into());
+    }
+    let state = app.state::<ManagedState>();
+    let prev = state.prefs.lock().map_err(|_| "讀取設定失敗")?.shortcut.clone();
+    if prev == shortcut {
+        return Ok(());
+    }
+    let _ = app.global_shortcut().unregister_all();
+    if let Err(err) = register_shortcut(&app, &shortcut) {
+        let _ = register_shortcut(&app, &prev);
+        return Err(err);
+    }
+    if let Ok(mut prefs) = state.prefs.lock() {
+        prefs.shortcut = shortcut;
+    }
+    persist_prefs(&app);
+    Ok(())
+}
+
+#[tauri::command]
+fn widget_set_autostart(
+    app: AppHandle,
+    window: WebviewWindow,
+    enabled: bool,
+) -> Result<(), String> {
+    ensure_trusted_caller(&window)?;
+    if enabled {
+        app.autolaunch()
+            .enable()
+            .map_err(|e| format!("開啟開機自啟失敗：{e}"))?;
+    } else {
+        app.autolaunch()
+            .disable()
+            .map_err(|e| format!("關閉開機自啟失敗：{e}"))?;
+    }
+    Ok(())
+}
+
+#[tauri::command]
+async fn widget_check_update(
+    app: AppHandle,
+    window: WebviewWindow,
+) -> Result<UpdateCheckDto, String> {
+    ensure_trusted_caller(&window)?;
+    let current_version = app.package_info().version.to_string();
+    let updater = match app.updater() {
+        Ok(u) => u,
+        Err(e) => {
+            return Ok(UpdateCheckDto {
+                available: false,
+                current_version,
+                version: None,
+                notes: None,
+                release_url: RELEASE_PAGE_URL.to_string(),
+                error: Some(format!("更新服務初始化失敗：{e}")),
+            });
+        }
+    };
+    match updater.check().await {
+        Ok(Some(update)) => Ok(UpdateCheckDto {
+            available: true,
+            current_version,
+            version: Some(update.version.clone()),
+            notes: update.body.clone(),
+            release_url: RELEASE_PAGE_URL.to_string(),
+            error: None,
+        }),
+        Ok(None) => Ok(UpdateCheckDto {
+            available: false,
+            current_version,
+            version: None,
+            notes: None,
+            release_url: RELEASE_PAGE_URL.to_string(),
+            error: None,
+        }),
+        Err(e) => Ok(UpdateCheckDto {
+            available: false,
+            current_version,
+            version: None,
+            notes: None,
+            release_url: RELEASE_PAGE_URL.to_string(),
+            error: Some(format!("無法取得更新清單（{e}）")),
+        }),
+    }
+}
+
+#[tauri::command]
+async fn widget_install_update(app: AppHandle, window: WebviewWindow) -> Result<(), String> {
+    ensure_trusted_caller(&window)?;
+    let updater = app
+        .updater()
+        .map_err(|e| format!("更新服務初始化失敗：{e}"))?;
+    let Some(update) = updater
+        .check()
+        .await
+        .map_err(|e| format!("重新確認新版失敗：{e}"))?
+    else {
+        return Err("目前已經是最新版本。".into());
+    };
+    update
+        .download_and_install(|_chunk, _total| {}, || {})
+        .await
+        .map_err(|e| format!("下載或安裝更新失敗：{e}"))?;
+    app.restart();
+}
+
+#[tauri::command]
+fn widget_open_release_page(app: AppHandle, window: WebviewWindow) -> Result<(), String> {
+    ensure_trusted_caller(&window)?;
+    app.opener()
+        .open_url(RELEASE_PAGE_URL, None::<&str>)
+        .map_err(|e| format!("無法開啟瀏覽器：{e}"))
+}
+
+fn setup_tray(app: &AppHandle, shortcut: &str) -> Result<(), Box<dyn std::error::Error>> {
+    let toggle_item =
+        MenuItemBuilder::with_id("toggle", format!("顯示 / 隱藏（{shortcut}）")).build(app)?;
+    let pet_item = MenuItemBuilder::with_id("mode_pet", "桌寵極小模式").build(app)?;
+    let mini_item = MenuItemBuilder::with_id("mode_mini", "迷你學習模式（50音／單字）").build(app)?;
+    let full_item = MenuItemBuilder::with_id("mode_full", "展開完整網站").build(app)?;
+    let snap_br_item = MenuItemBuilder::with_id("snap_br", "貼齊右下角").build(app)?;
+    let pin_item = MenuItemBuilder::with_id("toggle_pin", "切換永遠置頂").build(app)?;
+    let update_item = MenuItemBuilder::with_id("check_update", "檢查更新…").build(app)?;
+    let quit_item = MenuItemBuilder::with_id("quit", "結束語言學習桌寵").build(app)?;
+
+    let menu = MenuBuilder::new(app)
+        .items(&[
+            &toggle_item,
+            &pet_item,
+            &mini_item,
+            &full_item,
+            &snap_br_item,
+            &pin_item,
+            &update_item,
+            &quit_item,
+        ])
+        .build()?;
+
+    let icon = app
+        .default_window_icon()
+        .cloned()
+        .ok_or("找不到應用程式圖示")?;
+
+    TrayIconBuilder::with_id("main-tray")
+        .icon(icon)
+        .tooltip("語言學習桌寵（點一下顯示／隱藏）")
+        .menu(&menu)
+        .show_menu_on_left_click(false)
+        .on_tray_icon_event(|tray, event| {
+            if let TrayIconEvent::Click {
+                button: MouseButton::Left,
+                button_state: MouseButtonState::Up,
+                ..
+            } = event
+            {
+                toggle_visibility(tray.app_handle());
+            }
+        })
+        .on_menu_event(|app, event| {
+            let id = event.id().as_ref();
+            let Some(window) = app.get_webview_window("main") else {
+                if id == "quit" {
+                    app.exit(0);
+                }
+                return;
+            };
+            match id {
+                "toggle" => toggle_visibility(app),
+                "mode_pet" => {
+                    let _ = window.show();
+                    let _ = apply_mode(app, &window, WidgetMode::Pet);
+                    if let Ok(url) = window.url() {
+                        if !url.path().ends_with("/widget") && !url.path().ends_with("/widget.html")
+                        {
+                            let _ = window.eval(&format!(
+                                "window.location.href = '{}';",
+                                REMOTE_WIDGET_URL
+                            ));
+                        } else {
+                            emit_frontend_event(&window, r#"{"type":"mode","mode":"pet"}"#);
+                        }
+                    }
+                }
+                "mode_mini" => {
+                    let _ = window.show();
+                    let _ = apply_mode(app, &window, WidgetMode::Mini);
+                    if let Ok(url) = window.url() {
+                        if !url.path().ends_with("/widget") && !url.path().ends_with("/widget.html")
+                        {
+                            let _ = window.eval(&format!(
+                                "window.location.href = '{}';",
+                                REMOTE_WIDGET_URL
+                            ));
+                        } else {
+                            emit_frontend_event(&window, r#"{"type":"mode","mode":"mini"}"#);
+                        }
+                    }
+                }
+                "mode_full" => {
+                    let _ = window.show();
+                    let _ = apply_mode(app, &window, WidgetMode::Full);
+                    let _ = window.eval(&format!("window.location.href = '{}';", REMOTE_HOME_URL));
+                }
+                "snap_br" => {
+                    let _ = window.show();
+                    let _ = snap_window_to_corner(&window, "br");
+                }
+                "toggle_pin" => {
+                    let state = app.state::<ManagedState>();
+                    let next = {
+                        let mut guard = state.prefs.lock().unwrap();
+                        guard.always_on_top = !guard.always_on_top;
+                        guard.always_on_top
+                    };
+                    let _ = window.set_always_on_top(next);
+                    persist_prefs(app);
+                    emit_frontend_event(
+                        &window,
+                        &format!(r#"{{"type":"pin","enabled":{}}}"#, next),
+                    );
+                }
+                "check_update" => {
+                    let _ = window.show();
+                    let _ = window.set_focus();
+                    let _ = apply_mode(app, &window, WidgetMode::Mini);
+                    emit_frontend_event(&window, r#"{"type":"open-update"}"#);
+                }
+                "quit" => {
+                    app.exit(0);
+                }
+                _ => {}
+            }
+        })
+        .build(app)?;
+
+    Ok(())
+}
+
+pub fn run() {
+    tauri::Builder::default()
+        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+            if let Some(window) = app.get_webview_window("main") {
+                let _ = window.unminimize();
+                let _ = window.show();
+                let _ = window.set_focus();
+            }
+        }))
+        .plugin(tauri_plugin_global_shortcut::Builder::new().build())
+        .plugin(tauri_plugin_autostart::init(
+            MacosLauncher::LaunchAgent,
+            None,
+        ))
+        .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .invoke_handler(tauri::generate_handler![
+            widget_get_state,
+            widget_set_mode,
+            widget_snap_corner,
+            widget_set_always_on_top,
+            widget_hide,
+            widget_start_drag,
+            widget_set_shortcut,
+            widget_set_autostart,
+            widget_check_update,
+            widget_install_update,
+            widget_open_release_page,
+        ])
+        .setup(|app| {
+            let data_dir = app
+                .path()
+                .app_local_data_dir()
+                .unwrap_or_else(|_| PathBuf::from("."));
+            let prefs_path = data_dir.join("widget-state.json");
+            let initial_prefs = load_prefs(&prefs_path);
+            let initial_mode = WidgetMode::from_str(&initial_prefs.mode);
+            let shortcut_to_bind = initial_prefs.shortcut.clone();
+
+            app.manage(ManagedState {
+                prefs_path,
+                prefs: Mutex::new(initial_prefs.clone()),
+                current_mode: Mutex::new(initial_mode),
+            });
+
+            let config = app
+                .config()
+                .app
+                .windows
+                .iter()
+                .find(|w| w.label == "main")
+                .ok_or("缺少 main 視窗設定")?;
+
+            let window = tauri::WebviewWindowBuilder::from_config(app, config)?
+                .initialization_script(BRIDGE_INIT_SCRIPT)
+                .on_navigation(|url| allowed_widget_url(url))
+                .on_new_window(|url, _| {
+                    if url.scheme() == "https" && url.host_str() == Some("github.com") {
+                        tauri::webview::NewWindowResponse::Deny
+                    } else {
+                        tauri::webview::NewWindowResponse::Deny
+                    }
+                })
+                .build()?;
+
+            let (w, h) = initial_mode.logical_size();
+            let _ = window.set_size(LogicalSize::new(w, h));
+            let _ = window.set_always_on_top(initial_prefs.always_on_top);
+
+            // 還原上次位置或貼齊右下角（防多螢幕跑出畫面外）
+            if let (Some(saved_x), Some(saved_y)) = (initial_prefs.x, initial_prefs.y) {
+                if let (Ok(Some(monitor)), Ok(sz)) = (
+                    window.current_monitor().or_else(|_| window.primary_monitor()),
+                    window.outer_size(),
+                ) {
+                    let work = monitor.work_area();
+                    let (cx, cy) = clamp_to_work_area(
+                        saved_x,
+                        saved_y,
+                        work.position.x,
+                        work.position.y,
+                        work.size.width as i32,
+                        work.size.height as i32,
+                        sz.width as i32,
+                        sz.height as i32,
+                    );
+                    let _ = window.set_position(PhysicalPosition::new(cx, cy));
+                }
+            } else {
+                let _ = snap_window_to_corner(&window, "br");
+            }
+
+            let _ = register_shortcut(app.handle(), &shortcut_to_bind);
+            setup_tray(app.handle(), &shortcut_to_bind)?;
+
+            let app_for_event = app.handle().clone();
+            let win_for_event = window.clone();
+            window.on_window_event(move |event| match event {
+                WindowEvent::Moved(pos) => {
+                    let state = app_for_event.state::<ManagedState>();
+                    let is_full = state
+                        .current_mode
+                        .lock()
+                        .map(|m| *m == WidgetMode::Full)
+                        .unwrap_or(false);
+                    if !is_full {
+                        if let Ok(mut prefs) = state.prefs.lock() {
+                            prefs.x = Some(pos.x);
+                            prefs.y = Some(pos.y);
+                        }
+                        persist_prefs(&app_for_event);
+                    }
+                }
+                WindowEvent::CloseRequested { api, .. } => {
+                    api.prevent_close();
+                    let _ = win_for_event.hide();
+                }
+                _ => {}
+            });
+
+            Ok(())
+        })
+        .run(tauri::generate_context!())
+        .expect("無法啟動語言學習桌寵");
+}

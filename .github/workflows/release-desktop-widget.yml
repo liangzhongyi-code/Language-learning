@@ -1,0 +1,54 @@
+name: Release Windows Desktop Widget
+
+on:
+  push:
+    tags:
+      - 'widget-v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release-windows:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Cargo dependencies
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: desktop-widget/src-tauri
+
+      - name: Install Tauri CLI
+        working-directory: desktop-widget
+        run: npm install
+
+      - name: Run Rust tests
+        working-directory: desktop-widget
+        run: cargo test --manifest-path src-tauri/Cargo.toml
+
+      - name: Build and publish signed Windows installer + latest.json
+        uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        with:
+          projectPath: desktop-widget
+          tagName: widget-v__VERSION__
+          releaseName: '語言學習桌寵 v__VERSION__'
+          releaseBody: |
+            螢幕角落迷你日文 50 音與單字學習桌寵（Windows）。
+            已安裝舊版使用者可直接點「設定 → 檢查更新」自動升級，或下載下方 `.exe` 覆蓋安裝（學習進度與設定全版本相容保留）。
+          releaseDraft: false
+          prerelease: false

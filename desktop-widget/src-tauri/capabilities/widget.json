@@ -1,0 +1,16 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "widget",
+  "description": "僅授權本機啟動器與官方 Workers 網域呼叫桌寵視窗、快捷鍵與自動更新命令。",
+  "windows": ["main"],
+  "remote": {
+    "urls": ["https://lang-learn.lang-learn.workers.dev/*"]
+  },
+  "permissions": [
+    "core:default",
+    "global-shortcut:default",
+    "autostart:default",
+    "opener:default",
+    "updater:default"
+  ]
+}

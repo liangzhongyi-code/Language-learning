@@ -29,6 +29,31 @@ function addCloudAccount(root) {
 }
 
 /**
+ * 在 Windows 桌寵外殼內展開為完整網站時，於導覽列右側提供「縮回角落」按鈕。
+ * 一般瀏覽器中 window.__LANG_LEARN_WIDGET__ 不存在，此函式直接返回。
+ */
+function addDesktopReturnButton(jaPrefix) {
+  const host = typeof window !== 'undefined' ? window.__LANG_LEARN_WIDGET__ : null;
+  if (!host || typeof host.invoke !== 'function') return;
+  const right = document.querySelector?.('.topbar-right');
+  if (!right) return;
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = 'widget-return-btn';
+  btn.textContent = '↙ 縮回角落';
+  btn.title = '切回角落迷你學習視窗';
+  btn.addEventListener('click', async () => {
+    try {
+      await host.invoke('widget_set_mode', { mode: 'mini' });
+    } catch {
+      /* 忽略外殼模式切換錯誤，仍導回迷你頁 */
+    }
+    window.location.href = pageHref(jaPrefix, 'widget.html', isCloudSite());
+  });
+  right.prepend(btn);
+}
+
+/**
  * 將站內相對 .html 連結轉成 Cloudflare Workers（auto-trailing-slash）的正式路徑，
  * 避免每次切頁多一次 307 網路往返。僅在 cloud 站啟用；GitHub Pages 與本機維持 .html。
  */
@@ -253,6 +278,7 @@ const PAGES = {
     { key: 'practice', file: 'practice.html', label: '假名輸入與聽寫', note: '實戰輸入' },
     { key: 'speaking', file: 'speaking.html', label: '日文口說關卡', note: '開口比對' },
     { key: 'library', file: 'library.html', label: '單字簿', note: '收藏筆記' },
+    { key: 'widget', file: 'widget.html', label: '角落迷你模式', note: '桌寵小卡' },
   ],
 };
 
@@ -339,6 +365,7 @@ export function renderNav() {
   bindAppearance();
   bindNavMore();
   addCloudAccount('../');
+  addDesktopReturnButton(lang === 'ja' ? './' : '../ja/');
   normalizeCloudLinks();
   installSpeculationRules();
   warmCoreAssets('../');
@@ -370,6 +397,7 @@ export function renderRootNav(currentKey, { account = true } = {}) {
   renderLegacyBanner(document.querySelector('.topbar'), './');
   bindAppearance();
   if (account) addCloudAccount('./');
+  addDesktopReturnButton('./ja/');
   normalizeCloudLinks();
   installSpeculationRules();
   warmCoreAssets('./');

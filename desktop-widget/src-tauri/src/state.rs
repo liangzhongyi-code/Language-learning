@@ -1,0 +1,270 @@
+use serde::{Deserialize, Serialize};
+use std::fs;
+use std::path::{Path, PathBuf};
+
+pub const CURRENT_SCHEMA_VERSION: u32 = 1;
+pub const DEFAULT_SHORTCUT: &str = "Alt+Q";
+pub const REMOTE_ORIGIN: &str = "https://lang-learn.lang-learn.workers.dev";
+pub const REMOTE_WIDGET_URL: &str = "https://lang-learn.lang-learn.workers.dev/ja/widget";
+pub const REMOTE_HOME_URL: &str = "https://lang-learn.lang-learn.workers.dev/ja/";
+pub const RELEASE_PAGE_URL: &str =
+    "https://github.com/liangzhongyi-code/Language-learning/releases";
+
+pub const ALLOWED_SHORTCUTS: &[&str] = &[
+    "Alt+Q",
+    "Ctrl+Shift+L",
+    "Ctrl+Alt+K",
+    "Alt+Space",
+    "Ctrl+Shift+Q",
+];
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum WidgetMode {
+    Pet,
+    Mini,
+    Full,
+}
+
+impl WidgetMode {
+    pub fn from_str(raw: &str) -> Self {
+        match raw {
+            "pet" => Self::Pet,
+            "full" => Self::Full,
+            _ => Self::Mini,
+        }
+    }
+
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Pet => "pet",
+            Self::Mini => "mini",
+            Self::Full => "full",
+        }
+    }
+
+    pub fn logical_size(self) -> (f64, f64) {
+        match self {
+            Self::Pet => (124.0, 124.0),
+            Self::Mini => (288.0, 366.0),
+            Self::Full => (1160.0, 820.0),
+        }
+    }
+}
+
+fn default_schema_version() -> u32 {
+    CURRENT_SCHEMA_VERSION
+}
+
+fn default_mode() -> String {
+    "mini".to_string()
+}
+
+fn default_true() -> bool {
+    true
+}
+
+fn default_shortcut() -> String {
+    DEFAULT_SHORTCUT.to_string()
+}
+
+/// 跨版本向下相容的桌寵狀態檔。
+/// 未來版本若增減欄位，#[serde(default)] 確保舊版與新版資料都能平滑載入不報錯。
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct WidgetPrefs {
+    #[serde(default = "default_schema_version")]
+    pub schema_version: u32,
+    #[serde(default = "default_mode")]
+    pub mode: String,
+    #[serde(default = "default_true")]
+    pub always_on_top: bool,
+    #[serde(default = "default_shortcut")]
+    pub shortcut: String,
+    #[serde(default)]
+    pub x: Option<i32>,
+    #[serde(default)]
+    pub y: Option<i32>,
+}
+
+impl Default for WidgetPrefs {
+    fn default() -> Self {
+        Self {
+            schema_version: CURRENT_SCHEMA_VERSION,
+            mode: default_mode(),
+            always_on_top: true,
+            shortcut: default_shortcut(),
+            x: None,
+            y: None,
+        }
+    }
+}
+
+impl WidgetPrefs {
+    pub fn normalized(mut self) -> Self {
+        self.schema_version = CURRENT_SCHEMA_VERSION;
+        // 啟動時若上次留在 full，仍從 mini 或 pet 回到桌面角落較符合桌寵預期
+        let mode = WidgetMode::from_str(&self.mode);
+        self.mode = match mode {
+            WidgetMode::Pet => "pet".to_string(),
+            WidgetMode::Mini | WidgetMode::Full => "mini".to_string(),
+        };
+        if !ALLOWED_SHORTCUTS.contains(&self.shortcut.as_str()) {
+            self.shortcut = DEFAULT_SHORTCUT.to_string();
+        }
+        self
+    }
+
+    pub fn from_json_lossy(raw: &str) -> Self {
+        serde_json::from_str::<Self>(raw)
+            .unwrap_or_default()
+            .normalized()
+    }
+}
+
+pub fn load_prefs(path: &Path) -> WidgetPrefs {
+    match fs::read_to_string(path) {
+        Ok(raw) => WidgetPrefs::from_json_lossy(&raw),
+        Err(_) => WidgetPrefs::default(),
+    }
+}
+
+pub fn save_prefs(path: &Path, prefs: &WidgetPrefs) -> Result<(), String> {
+    if let Some(parent) = path.parent() {
+        fs::create_dir_all(parent).map_err(|e| format!("無法建立設定目錄：{e}"))?;
+    }
+    let tmp = PathBuf::from(format!("{}.tmp", path.display()));
+    let json = serde_json::to_string_pretty(prefs).map_err(|e| format!("序列化設定失敗：{e}"))?;
+    fs::write(&tmp, json).map_err(|e| format!("寫入暫存設定失敗：{e}"))?;
+    fs::rename(&tmp, path).map_err(|e| format!("更新設定檔失敗：{e}"))?;
+    Ok(())
+}
+
+/// 計算貼齊螢幕四角的安全座標（保留邊距，避開工作列）。
+pub fn corner_position(
+    corner: &str,
+    work_x: i32,
+    work_y: i32,
+    work_w: i32,
+    work_h: i32,
+    win_w: i32,
+    win_h: i32,
+    margin: i32,
+) -> (i32, i32) {
+    let left = work_x + margin;
+    let right = (work_x + work_w - win_w - margin).max(work_x);
+    let top = work_y + margin;
+    let bottom = (work_y + work_h - win_h - margin).max(work_y);
+    match corner {
+        "tl" => (left, top),
+        "tr" => (right, top),
+        "bl" => (left, bottom),
+        _ => (right, bottom),
+    }
+}
+
+/// 若多螢幕拔除或解析度變更導致上次座標跑出螢幕外，自動拉回可視工作區。
+pub fn clamp_to_work_area(
+    x: i32,
+    y: i32,
+    work_x: i32,
+    work_y: i32,
+    work_w: i32,
+    work_h: i32,
+    win_w: i32,
+    win_h: i32,
+) -> (i32, i32) {
+    let max_x = (work_x + work_w - win_w).max(work_x);
+    let max_y = (work_y + work_h - win_h).max(work_y);
+    (x.clamp(work_x, max_x), y.clamp(work_y, max_y))
+}
+
+/// 允許桌寵外殼導覽的網域白名單：
+/// 1. 本機啟動器（tauri.localhost）
+/// 2. 官方 Cloudflare Workers 學習網站
+/// 3. Google OAuth 登入流程所需網域（讓路線 A 可直接登入同步）
+pub fn allowed_widget_url(url: &tauri::Url) -> bool {
+    if url.scheme() == "blob" {
+        let p = url.path();
+        return p.starts_with(REMOTE_ORIGIN)
+            || p.starts_with("http://tauri.localhost/")
+            || p.starts_with("https://tauri.localhost/")
+            || p.starts_with("tauri://localhost/");
+    }
+
+    let local = matches!(
+        (url.scheme(), url.host_str()),
+        ("tauri", Some("localhost"))
+            | ("http", Some("tauri.localhost"))
+            | ("https", Some("tauri.localhost"))
+    );
+    if local {
+        return url.port().is_none() && url.username().is_empty() && url.password().is_none();
+    }
+
+    if url.scheme() != "https" || !url.username().is_empty() || !url.password().is_none() {
+        return false;
+    }
+
+    match url.host_str() {
+        Some("lang-learn.lang-learn.workers.dev") => url.port().is_none(),
+        Some("accounts.google.com")
+        | Some("accounts.youtube.com")
+        | Some("myaccount.google.com")
+        | Some("ssl.gstatic.com") => url.port().is_none(),
+        _ => false,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn prefs_backward_and_forward_compatible() {
+        // 模擬舊版少欄位或未來版多欄位 JSON
+        let legacy = r#"{"mode":"pet","unknownFutureField":123}"#;
+        let parsed = WidgetPrefs::from_json_lossy(legacy);
+        assert_eq!(parsed.mode, "pet");
+        assert_eq!(parsed.shortcut, DEFAULT_SHORTCUT);
+        assert!(parsed.always_on_top);
+        assert_eq!(parsed.schema_version, CURRENT_SCHEMA_VERSION);
+
+        // 模擬損壞 JSON 或非法快捷鍵
+        let broken = r#"{not valid json"#;
+        assert_eq!(WidgetPrefs::from_json_lossy(broken), WidgetPrefs::default());
+
+        let bad_sc = r#"{"mode":"full","shortcut":"EvilKey+99"}"#;
+        let norm = WidgetPrefs::from_json_lossy(bad_sc);
+        assert_eq!(norm.mode, "mini");
+        assert_eq!(norm.shortcut, DEFAULT_SHORTCUT);
+    }
+
+    #[test]
+    fn corners_and_clamping_stay_inside_work_area() {
+        assert_eq!(corner_position("tl", 0, 0, 1920, 1040, 288, 366, 16), (16, 16));
+        assert_eq!(corner_position("br", 0, 0, 1920, 1040, 288, 366, 16), (1616, 658));
+        assert_eq!(clamp_to_work_area(3500, -200, 0, 0, 1920, 1040, 288, 366), (1632, 0));
+    }
+
+    #[test]
+    fn navigation_whitelist_permits_site_and_google_oauth_only() {
+        for ok in [
+            "tauri://localhost/index.html",
+            "http://tauri.localhost/index.html",
+            "https://lang-learn.lang-learn.workers.dev/ja/widget",
+            "https://lang-learn.lang-learn.workers.dev/ja/",
+            "https://accounts.google.com/o/oauth2/v2/auth",
+            "blob:https://lang-learn.lang-learn.workers.dev/abc",
+        ] {
+            assert!(allowed_widget_url(&ok.parse().unwrap()), "應允許 {ok}");
+        }
+        for bad in [
+            "http://lang-learn.lang-learn.workers.dev/ja/widget",
+            "https://evil.example.com/",
+            "file:///C:/Windows/System32/calc.exe",
+            "javascript:alert(1)",
+            "https://lang-learn.lang-learn.workers.dev:8443/",
+        ] {
+            assert!(!allowed_widget_url(&bad.parse().unwrap()), "應拒絕 {bad}");
+        }
+    }
+}

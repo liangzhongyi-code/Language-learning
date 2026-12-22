@@ -1,0 +1,68 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "語言學習桌寵",
+  "mainBinaryName": "lang-learn-widget",
+  "version": "0.1.0",
+  "identifier": "io.github.liangzhongyicode.langlearn.widget",
+  "build": {
+    "frontendDist": "../dist"
+  },
+  "app": {
+    "withGlobalTauri": false,
+    "windows": [
+      {
+        "label": "main",
+        "title": "語言學習桌寵",
+        "url": "index.html",
+        "create": false,
+        "width": 288,
+        "height": 366,
+        "minWidth": 96,
+        "minHeight": 96,
+        "decorations": false,
+        "transparent": true,
+        "alwaysOnTop": true,
+        "skipTaskbar": true,
+        "resizable": false
+      }
+    ],
+    "security": {
+      "capabilities": ["widget"],
+      "csp": null
+    }
+  },
+  "bundle": {
+    "active": true,
+    "createUpdaterArtifacts": true,
+    "targets": ["nsis"],
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.ico"
+    ],
+    "publisher": "lang-learn",
+    "shortDescription": "螢幕角落迷你日文 50 音與單字學習桌寵",
+    "copyright": "MIT",
+    "windows": {
+      "webviewInstallMode": { "type": "downloadBootstrapper" },
+      "nsis": {
+        "installMode": "currentUser",
+        "languages": ["TradChinese", "English"],
+        "displayLanguageSelector": false
+      }
+    }
+  },
+  "plugins": {
+    "updater": {
+      "active": true,
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDFEMzU5RDg2Q0NERDM3MUMKUldRY045M01ocDAxSFV5UCtqREd4aFg3TEcrWkJGZWI3amJhMklPWVRQVlh6bjErTUNjL2hpNmgK",
+      "endpoints": [
+        "https://github.com/liangzhongyi-code/Language-learning/releases/latest/download/latest.json"
+      ],
+      "windows": {
+        "installMode": "passive"
+      }
+    }
+  }
+}

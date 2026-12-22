@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>語言學習桌寵</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0; width: 100%; height: 100%;
+    background: transparent; color: #f0f3f7;
+    font-family: "Segoe UI", "Microsoft JhengHei", system-ui, sans-serif;
+    overflow: hidden; user-select: none;
+  }
+  .boot-card {
+    width: 100%; height: 100%;
+    padding: 12px;
+    background: #181a1f;
+    border: 1.5px solid #3c4252;
+    border-radius: 18px;
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    text-align: center; gap: 8px;
+    cursor: grab;
+  }
+  .boot-title { font-size: 15px; font-weight: 800; color: #5cd69a; }
+  .boot-msg { font-size: 12px; color: #a7b0be; line-height: 1.5; max-width: 240px; }
+  .boot-actions { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin-top: 4px; }
+  button {
+    min-height: 28px; padding: 4px 10px; border-radius: 999px;
+    border: 1.5px solid #3c4252; background: #222630; color: #f0f3f7;
+    font-size: 11.5px; font-weight: 700; cursor: pointer;
+  }
+  button.primary { background: #5cd69a; border-color: #5cd69a; color: #0c1310; }
+  button:hover { border-color: #5cd69a; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<div class="boot-card" id="drag">
+  <div class="boot-title">語言學習桌寵</div>
+  <div class="boot-msg" id="msg">正在連線至最新學習內容…</div>
+  <div class="boot-actions" id="actions" hidden>
+    <button type="button" class="primary" id="retry">重試連線</button>
+    <button type="button" id="check-update">檢查更新</button>
+    <button type="button" id="open-releases">手動下載</button>
+    <button type="button" id="hide">隱藏</button>
+  </div>
+</div>
+<script>
+  const REMOTE_WIDGET_URL = 'https://lang-learn.lang-learn.workers.dev/ja/widget';
+  const msgEl = document.getElementById('msg');
+  const actionsEl = document.getElementById('actions');
+  const host = () => window.__LANG_LEARN_WIDGET__;
+
+  document.getElementById('drag').addEventListener('mousedown', (e) => {
+    if (e.button !== 0 || e.target.closest('button')) return;
+    host()?.invoke('widget_start_drag').catch(() => {});
+  });
+
+  async function boot() {
+    actionsEl.hidden = true;
+    msgEl.textContent = '正在連線至最新學習內容…';
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 6500);
+    try {
+      await fetch(REMOTE_WIDGET_URL, { mode: 'no-cors', cache: 'no-store', signal: controller.signal });
+      clearTimeout(timer);
+      window.location.replace(REMOTE_WIDGET_URL);
+    } catch {
+      clearTimeout(timer);
+      msgEl.textContent = '目前無法連線至線上題庫，請確認網路狀態後重試（原有學習進度安全保留）。';
+      actionsEl.hidden = false;
+    }
+  }
+
+  document.getElementById('retry').addEventListener('click', boot);
+  document.getElementById('hide').addEventListener('click', () => host()?.invoke('widget_hide').catch(() => {}));
+  document.getElementById('open-releases').addEventListener('click', () => host()?.invoke('widget_open_release_page').catch(() => {}));
+  document.getElementById('check-update').addEventListener('click', async () => {
+    msgEl.textContent = '正在檢查更新…';
+    try {
+      const res = await host()?.invoke('widget_check_update');
+      if (res?.available) {
+        msgEl.textContent = `發現新版 v${res.version}，正在自動更新…`;
+        await host()?.invoke('widget_install_update');
+      } else if (res?.error) {
+        msgEl.textContent = `檢查更新未完成：${res.error}`;
+      } else {
+        msgEl.textContent = `目前已是最新版本（v${res?.currentVersion || '0.1.0'}）。`;
+      }
+    } catch (err) {
+      msgEl.textContent = `更新失敗：${err?.message || err}`;
+    }
+  });
+
+  boot();
+</script>
+</body>
+</html>

@@ -73,6 +73,7 @@
 | 2026-12-22 | [004 精簡介面風格包，僅保留極簡墨夜與原版日系教室](2026-12-22-004-trim-to-two-skins.md) | 畫面／外觀／主題系統 | 已發布 Workers（2026-12-22，Version c782803f）；未合併 main |
 | 2026-12-22 | [005 移除設定面板中的「降低特效」手動開關](2026-12-22-005-remove-reduced-effects-toggle.md) | 畫面／外觀／設定精簡 | 已發布 Workers（2026-12-22，Version 7997866c）；未合併 main |
 | 2026-12-22 | [006 使用教學頁新增 Google 登入白名單聯絡信箱](2026-12-22-006-help-google-login-contact.md) | 頁面說明文案，不影響執行行為 | 已發布 Workers（2026-12-22，Version ded85de7）；未合併 main |
+| 2026-12-22 | [007 角落迷你學習模式（/ja/widget）與 Windows Tauri 2 桌寵外殼](2026-12-22-007-desktop-corner-widget.md) | 功能／新頁面／Windows 桌面外殼／自動更新 | 網頁已發布 Workers（Version 95c7cdad）；Windows 安裝包已於本機簽章建置；未建 GitHub Release／未合併 main |
 
 每新增一筆就追加一列；修復或反轉舊邏輯，也要連回原紀錄。相同日期以三碼流水號區分，不重複使用檔名。
 
