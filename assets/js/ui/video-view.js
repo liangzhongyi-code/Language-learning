@@ -136,6 +136,21 @@ export function initVideoPage({
   const hasRecorder = supportsMediaRecorder();
 
   let cloudSpeech = { available: false, authenticated: false };
+  let cloudVideoStatus = {
+    loaded: false,
+    available: false,
+    authenticated: false,
+    role: '',
+    unlimited: false,
+    dailyLimit: 3,
+    usedToday: 0,
+    remainingToday: 3,
+  };
+  let cloudVideos = [];
+  let aiUrlInput = '';
+  let aiAnalyzing = false;
+  let aiStatusText = '';
+  let aiStatusKind = 'info';
   let libraryService = null;
   let favoriteIds = new Set();
   let favoriteReady = false;
@@ -156,6 +171,38 @@ export function initVideoPage({
     favoriteReady = false;
   }
 
+  async function refreshCloudVideos() {
+    if (!isCloudOrigin) return;
+    try {
+      const statusRes = await fetch('/api/videos/status', { credentials: 'same-origin' });
+      if (statusRes.ok) {
+        const st = await statusRes.json();
+        cloudVideoStatus = {
+          loaded: true,
+          available: Boolean(st.available),
+          authenticated: Boolean(st.authenticated),
+          role: st.role || '',
+          unlimited: Boolean(st.unlimited),
+          dailyLimit: Number(st.dailyLimit) || 3,
+          usedToday: Number(st.usedToday) || 0,
+          remainingToday: st.remainingToday === null ? null : Number(st.remainingToday ?? 3),
+        };
+      }
+      if (cloudVideoStatus.authenticated) {
+        const listRes = await fetch(`/api/videos?lang=${encodeURIComponent(lang)}`, { credentials: 'same-origin' });
+        if (listRes.ok) {
+          const data = await listRes.json();
+          cloudVideos = Array.isArray(data?.videos) ? data.videos : [];
+        }
+      } else {
+        cloudVideos = [];
+      }
+      if (view === 'list') render();
+    } catch {
+      /* 網路暫時異常時不影響本機曲庫與內建示範 */
+    }
+  }
+
   if (isCloudOrigin) {
     void fetch('/api/speech/status', { credentials: 'same-origin' })
       .then((res) => (res.ok ? res.json() : null))
@@ -168,6 +215,7 @@ export function initVideoPage({
         updateActivePanel();
       })
       .catch(() => {});
+    void refreshCloudVideos();
   }
 
   let view = 'list';
@@ -300,7 +348,7 @@ export function initVideoPage({
   }
 
   function allVideos() {
-    return [...customVideos, ...builtinVideos];
+    return [...cloudVideos, ...customVideos, ...builtinVideos];
   }
 
   function findVideoById(id) {
@@ -926,12 +974,114 @@ export function initVideoPage({
       </div>`;
   }
 
+  async function runAiAnalyze(youtubeUrl, { force = false } = {}) {
+    if (aiAnalyzing) return;
+    const ytId = extractYoutubeId(youtubeUrl);
+    if (!ytId) {
+      aiStatusText = '請貼上有效的 YouTube 影片網址或 11 碼 ID。';
+      aiStatusKind = 'bad';
+      if (view === 'list') render();
+      else { setBanner(aiStatusText, 'bad'); render(); }
+      return;
+    }
+    aiAnalyzing = true;
+    aiStatusKind = 'info';
+    aiStatusText = force
+      ? '正在請 Gemini 重新聆聽解析影片並更新雲端曲庫，約需 15～40 秒…'
+      : '正在檢查雲端曲庫或由 Gemini 解析歌詞與翻譯，約需 15～40 秒，請稍候…';
+    if (view === 'list') render();
+    else { setBanner(aiStatusText, 'info'); render(); }
+
+    try {
+      const res = await fetch('/api/videos/analyze', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ youtubeUrl, lang, force }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        const msgMap = {
+          UNAUTHENTICATED: '請先登入 Google 帳號後再使用 AI 影片解析。',
+          NOT_ALLOWED: '此帳號尚未開放雲端功能。',
+          AI_NOT_CONFIGURED: '站台尚未設定 GEMINI_API_KEY，請先改用手動匯入歌詞。',
+          DAILY_LIMIT_REACHED: `今日 AI 解析已達上限（${data.dailyLimit || 3} 首），明天（台灣時間 00:00）會自動重置；你仍可直接點開雲端曲庫既有的影片，或手動貼上歌詞。`,
+          INVALID_YOUTUBE_URL: '無法辨識此 YouTube 網址，請確認為公開影片連結。',
+          UPSTREAM_RATE_LIMITED: 'Gemini API 目前請求較多，請稍候一分鐘再試（本次未扣額度）。',
+          AI_TIMEOUT: '影片解析逾時，建議選擇 10 分鐘以內的公開影片再試（本次未扣額度）。',
+        };
+        const msg = msgMap[data?.error] || 'AI 解析未完成（可能為不公開／受限影片或網路異常，本次未扣額度），請稍後再試。';
+        aiAnalyzing = false;
+        aiStatusText = msg;
+        aiStatusKind = 'bad';
+        if (data?.error === 'DAILY_LIMIT_REACHED') {
+          cloudVideoStatus = { ...cloudVideoStatus, usedToday: data.usedToday ?? cloudVideoStatus.dailyLimit, remainingToday: 0 };
+        }
+        setBanner(msg, 'bad');
+        render();
+        return;
+      }
+
+      aiAnalyzing = false;
+      aiUrlInput = '';
+      if (typeof data.usedToday === 'number') {
+        cloudVideoStatus = {
+          ...cloudVideoStatus,
+          unlimited: Boolean(data.unlimited),
+          dailyLimit: Number(data.dailyLimit) || cloudVideoStatus.dailyLimit,
+          usedToday: data.usedToday,
+          remainingToday: data.remainingToday === null ? null : Number(data.remainingToday ?? 0),
+        };
+      }
+      const video = data.video;
+      if (video) {
+        cloudVideos = [video, ...cloudVideos.filter((v) => v.id !== video.id)];
+        aiStatusText = data.cached
+          ? '此影片已在雲端曲庫中，已直接為您開啟且不扣今日額度！'
+          : 'AI 解析完成並已存入雲端曲庫，之後點開即可直接播放！';
+        aiStatusKind = 'info';
+        openWatch(video, { banner: aiStatusText });
+        return;
+      }
+      render();
+    } catch {
+      aiAnalyzing = false;
+      aiStatusText = '連線失敗，無法完成 AI 解析（本次未扣額度），請確認網路後重試。';
+      aiStatusKind = 'bad';
+      setBanner(aiStatusText, 'bad');
+      render();
+    }
+  }
+
+  async function deleteCloudVideoItem(id) {
+    try {
+      const res = await fetch(`/api/videos/${encodeURIComponent(id)}`, {
+        method: 'DELETE',
+        credentials: 'same-origin',
+      });
+      if (!res.ok) {
+        setBanner('無法刪除這部雲端影片（可能沒有權限或已被刪除）。', 'bad');
+        render();
+        return;
+      }
+      cloudVideos = cloudVideos.filter((v) => v.id !== id);
+      pendingDeleteId = '';
+      setBanner('已從雲端曲庫移除該部影片。');
+      render();
+    } catch {
+      setBanner('網路異常，未能刪除雲端影片。', 'bad');
+      render();
+    }
+  }
+
   function renderVideoCard(v) {
     const isCustom = v.source === 'custom';
+    const isCloud = v.source === 'cloud';
+    const canDelete = isCustom || (isCloud && v.canDelete);
     const hasTimes = v.cues.some((c) => Number.isFinite(c.startSec));
     const confirming = pendingDeleteId === v.id;
     return `
-      <article class="vid-card${isCustom ? '' : ' is-demo'}">
+      <article class="vid-card${isCloud ? ' is-cloud' : isCustom ? '' : ' is-demo'}">
         <div class="vid-card-head">
           <div>
             <h3 class="vid-card-title">${esc(v.title)}</h3>
@@ -940,6 +1090,7 @@ export function initVideoPage({
           <span class="tag">${esc(levelLabel(lang, v.level))}</span>
         </div>
         <div class="vid-card-tags">
+          ${isCloud ? '<span class="tag vid-tag-cloud">☁️ 雲端曲庫</span>' : ''}
           <span class="tag">${v.cues.length} 句歌詞</span>
           <span class="tag">${v.youtubeId ? 'YouTube 嵌入' : '內建朗讀示範'}</span>
           ${!hasTimes ? '<span class="tag">待對時</span>' : ''}
@@ -949,9 +1100,10 @@ export function initVideoPage({
           <button type="button" class="btn sm" data-vid-open="${esc(v.id)}">開始學習 →</button>
           ${isCustom ? `<button type="button" class="btn ghost sm" data-vid-edit="${esc(v.id)}">編輯</button>` : ''}
           ${isCustom && v.youtubeId ? `<button type="button" class="btn ghost sm" data-vid-sync="${esc(v.id)}">節拍對時</button>` : ''}
-          ${isCustom
+          ${isCloud && v.canRegenerate ? `<button type="button" class="btn ghost sm" data-vid-reanalyze="${esc(v.youtubeId)}" ${aiAnalyzing ? 'disabled' : ''}>重新解析</button>` : ''}
+          ${canDelete
             ? confirming
-              ? `<button type="button" class="btn ghost sm" data-vid-delete-confirm="${esc(v.id)}">確定刪除</button>
+              ? `<button type="button" class="btn ghost sm" data-vid-delete-confirm="${esc(v.id)}" data-vid-delete-source="${esc(v.source)}">確定刪除</button>
                  <button type="button" class="link-btn" data-vid-delete-cancel>取消</button>`
               : `<button type="button" class="link-btn" data-vid-delete="${esc(v.id)}">刪除</button>`
             : ''}
@@ -959,27 +1111,77 @@ export function initVideoPage({
       </article>`;
   }
 
+  function renderCloudAiBox() {
+    if (!isCloudOrigin) return '';
+    if (!cloudVideoStatus.loaded) {
+      return `<section class="card vid-ai-card" aria-label="AI 影片解析">
+        <p class="setting-note">正在確認雲端曲庫與 AI 解析狀態…</p>
+      </section>`;
+    }
+    if (!cloudVideoStatus.authenticated) {
+      return `<section class="card vid-ai-card" aria-label="AI 影片解析">
+        <div class="vid-ai-head">
+          <h2>✨ AI 一鍵解析 YouTube 影片與雲端曲庫</h2>
+          <span class="tag">需登入 Google</span>
+        </div>
+        <p class="setting-note">點右上角登入 Google 帳號後，只要貼上公開 YouTube 網址，Gemini 就會自動產生時間軸歌詞、漢字假名、中文翻譯與文法筆記，並永久存進雲端曲庫供日後直接播放（一般成員每日 3 首，已解析影片直接開啟不扣額度）。</p>
+      </section>`;
+    }
+    const quotaText = cloudVideoStatus.unlimited
+      ? '擁有者 · 每日無上限'
+      : `今日剩餘 ${cloudVideoStatus.remainingToday ?? 0} / ${cloudVideoStatus.dailyLimit} 首`;
+    const exhausted = !cloudVideoStatus.unlimited && (cloudVideoStatus.remainingToday ?? 0) <= 0;
+    return `<section class="card vid-ai-card" aria-label="AI 影片解析">
+      <div class="vid-ai-head">
+        <h2>✨ AI 一鍵解析 YouTube 影片</h2>
+        <span class="tag vid-ai-quota">${esc(quotaText)}</span>
+      </div>
+      <p class="setting-note">貼上公開 YouTube 網址，自動產生逐句時間軸、漢字振假名、繁體中文翻譯並存入雲端曲庫；已收錄的影片會直接秒開且不扣次數。</p>
+      <div class="vid-ai-row">
+        <input type="text" data-ai-url value="${esc(aiUrlInput)}" placeholder="貼上公開 YouTube 網址（例：https://www.youtube.com/watch?v=...）" ${aiAnalyzing ? 'disabled' : ''}>
+        <button type="button" class="btn" data-ai-submit ${aiAnalyzing || !cloudVideoStatus.available ? 'disabled' : ''}>
+          ${aiAnalyzing ? '⏳ 解析中…' : exhausted ? '檢查曲庫（今日額度已滿）' : '✨ AI 解析並加入曲庫'}
+        </button>
+      </div>
+      ${!cloudVideoStatus.available ? '<p class="setting-note">尚未設定站台 GEMINI_API_KEY，暫時無法呼叫 AI 解析。</p>' : ''}
+      ${aiStatusText ? `<p class="notice${aiStatusKind === 'bad' ? ' vid-notice-bad' : ''}" role="${aiStatusKind === 'bad' ? 'alert' : 'status'}">${esc(aiStatusText)}</p>` : ''}
+    </section>`;
+  }
+
   function renderListView() {
+    const cloudSection = isCloudOrigin && cloudVideoStatus.authenticated
+      ? `<div class="vid-sec-head">
+           <h2>☁️ 雲端共享曲庫（解析一次，點開即播）</h2>
+           <span class="setting-note">共 ${cloudVideos.length} 部</span>
+         </div>
+         ${cloudVideos.length
+           ? `<div class="vid-grid">${cloudVideos.map(renderVideoCard).join('')}</div>`
+           : '<div class="card"><p>雲端曲庫還是空的，直接在上方貼上第一支公開 YouTube 網址試試看吧！</p></div>'}`
+      : '';
+
     const customSection = customVideos.length
       ? `<div class="vid-grid">${customVideos.map(renderVideoCard).join('')}</div>`
       : `<div class="card">
-          <p>尚未匯入個人 YouTube 影片。點上方「<strong>＋ 匯入 YouTube 影片與歌詞</strong>」，貼上任意 YouTube 網址（例如你喜歡的 J-POP MV）與 LRC／SRT／純歌詞即可開始單句循環與跟讀。</p>
+          <p>尚未匯入本機手動歌詞影片。若想自行貼 LRC／SRT 字幕，點下方「<strong>＋ 手動匯入歌詞（本機）</strong>」即可。</p>
         </div>`;
 
     return `
       ${renderBannerHtml()}
+      ${renderCloudAiBox()}
+      ${cloudSection}
+
       <div class="vid-toolbar">
         <div class="vid-toolbar-actions">
-          <button type="button" class="btn" data-vid-new>＋ 匯入 YouTube 影片與歌詞</button>
+          <button type="button" class="btn ghost" data-vid-new>＋ 手動匯入歌詞（本機）</button>
           <button type="button" class="btn ghost" data-vid-import-json>匯入歌單 JSON</button>
-          <button type="button" class="btn ghost" data-vid-export-json ${customVideos.length ? '' : 'disabled'}>匯出我的歌單</button>
+          <button type="button" class="btn ghost" data-vid-export-json ${customVideos.length ? '' : 'disabled'}>匯出本機歌單</button>
           <input type="file" accept=".json,application/json" hidden data-vid-json-file>
         </div>
-        <span class="setting-note">我的自訂影片：${customVideos.length} / 50 部（僅存於本機瀏覽器）</span>
+        <span class="setting-note">本機自訂影片：${customVideos.length} / 50 部</span>
       </div>
 
       <div class="vid-sec-head">
-        <h2>我的自訂影片（私人本機）</h2>
+        <h2>本機手動匯入（僅存於此瀏覽器）</h2>
       </div>
       ${customSection}
 
@@ -1021,6 +1223,7 @@ export function initVideoPage({
     }).join('');
 
     return `
+      ${renderBannerHtml()}
       <div class="vid-top-bar">
         <div class="vid-top-meta">
           <button type="button" class="btn ghost sm" data-vid-back>← 所有影片</button>
@@ -1030,6 +1233,7 @@ export function initVideoPage({
         <div class="actions">
           ${v.source === 'custom' ? `<button type="button" class="btn ghost sm" data-vid-edit="${esc(v.id)}">編輯歌詞</button>` : ''}
           ${v.source === 'custom' && v.youtubeId ? `<button type="button" class="btn ghost sm" data-vid-sync="${esc(v.id)}">節拍對時</button>` : ''}
+          ${v.source === 'cloud' && v.canRegenerate ? `<button type="button" class="btn ghost sm" data-vid-reanalyze="${esc(v.youtubeId)}" ${aiAnalyzing ? 'disabled' : ''}>🔄 AI 重新解析</button>` : ''}
           ${hasTimes ? '<button type="button" class="btn ghost sm" data-vid-export-lrc>匯出 LRC</button>' : ''}
         </div>
       </div>
@@ -1185,6 +1389,7 @@ export function initVideoPage({
     }).join('');
 
     return `
+      ${renderBannerHtml()}
       <div class="vid-top-bar">
         <div class="vid-top-meta">
           <button type="button" class="btn ghost sm" data-sync-cancel>← 返回學習頁</button>
@@ -1291,14 +1496,14 @@ export function initVideoPage({
     }
   }
 
-  function openWatch(video) {
+  function openWatch(video, { banner = '' } = {}) {
     if (!video) return;
     teardownSession();
     editorDraft = null;
     currentVideo = video;
     activeCueIdx = 0;
     currentSec = video.cues[0]?.startSec ?? 0;
-    setBanner('');
+    setBanner(banner);
     view = 'watch';
     render();
   }
@@ -1464,11 +1669,26 @@ export function initVideoPage({
     }
     const delConfirm = target.closest('[data-vid-delete-confirm]');
     if (delConfirm) {
+      if (delConfirm.dataset.vidDeleteSource === 'cloud') {
+        void deleteCloudVideoItem(delConfirm.dataset.vidDeleteConfirm);
+        return;
+      }
       const res = deleteCustomVideo(delConfirm.dataset.vidDeleteConfirm);
       pendingDeleteId = '';
       customVideos = loadCustomVideos(lang);
       setBanner(res.ok ? '已刪除該部自訂影片。' : res.error, res.ok ? 'info' : 'bad');
       render();
+      return;
+    }
+    if (target.closest('[data-ai-submit]')) {
+      const inputEl = mount.querySelector('[data-ai-url]');
+      if (inputEl) aiUrlInput = inputEl.value;
+      void runAiAnalyze(aiUrlInput, { force: false });
+      return;
+    }
+    const reanalyzeBtn = target.closest('[data-vid-reanalyze]');
+    if (reanalyzeBtn) {
+      void runAiAnalyze(reanalyzeBtn.dataset.vidReanalyze, { force: true });
       return;
     }
     if (target.closest('[data-vid-export-json]')) {
@@ -1759,8 +1979,20 @@ export function initVideoPage({
     }
   });
 
-  /* 編輯器即時輸入預覽 */
+  /* 編輯器與 AI 輸入即時預覽 */
+  mount.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter' && event.target?.matches?.('[data-ai-url]')) {
+      event.preventDefault();
+      aiUrlInput = event.target.value;
+      void runAiAnalyze(aiUrlInput, { force: false });
+    }
+  });
+
   mount.addEventListener('input', (event) => {
+    if (event.target?.matches?.('[data-ai-url]')) {
+      aiUrlInput = event.target.value;
+      return;
+    }
     const field = event.target?.dataset?.edField;
     if (!field || !editorDraft) return;
     editorDraft[field] = event.target.value;

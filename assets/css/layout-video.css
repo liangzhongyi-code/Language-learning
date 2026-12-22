@@ -5,6 +5,69 @@
  */
 
 /* ── 影片庫首頁 ── */
+.vid-ai-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 18px;
+  border-color: var(--accent);
+}
+
+.vid-ai-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.vid-ai-head h2 {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 900;
+  color: var(--ink);
+}
+
+.vid-ai-quota {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--accent);
+  font-weight: 800;
+}
+
+.vid-ai-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.vid-ai-row input[type='text'] {
+  flex: 1 1 280px;
+  min-height: 42px;
+  padding: 8px 12px;
+  background: var(--surface-2);
+  color: var(--ink);
+  border: var(--border-w) solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  font-size: 14px;
+}
+
+.vid-ai-row input[type='text']:focus {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.vid-card.is-cloud {
+  border-color: var(--accent);
+}
+
+.vid-tag-cloud {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--accent);
+  font-weight: 800;
+}
+
 .vid-toolbar {
   display: flex;
   flex-wrap: wrap;

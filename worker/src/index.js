@@ -15,6 +15,12 @@ import {
   handleAdminUpdateReport,
 } from './reports.js';
 import { handleSpeechStatus, handleSpeechTranscribe } from './speech.js';
+import {
+  handleVideoStatus,
+  handleListVideos,
+  handleAnalyzeVideo,
+  handleDeleteVideo,
+} from './videos.js';
 
 /**
  * 路由表：key 為「方法 路徑」，value 為 (request, env, ctx, url, params) => Response。
@@ -35,6 +41,9 @@ const routes = new Map([
   ['GET /api/admin/reports', handleAdminListReports],
   ['GET /api/speech/status', handleSpeechStatus],
   ['POST /api/speech/transcribe', handleSpeechTranscribe],
+  ['GET /api/videos/status', handleVideoStatus],
+  ['GET /api/videos', handleListVideos],
+  ['POST /api/videos/analyze', handleAnalyzeVideo],
 ]);
 
 /**
@@ -42,11 +51,13 @@ const routes = new Map([
  */
 const MEMBER_PATH = new RegExp('^/api/admin/members/(?<email>[^/]+)$');
 const REPORT_PATH = new RegExp('^/api/admin/reports/(?<id>[^/]+)$');
+const VIDEO_PATH = new RegExp('^/api/videos/(?<id>[^/]+)$');
 
 const paramRoutes = [
   { method: 'PATCH', pattern: MEMBER_PATH, handler: handleUpdateMember },
   { method: 'DELETE', pattern: MEMBER_PATH, handler: handleRemoveMember },
   { method: 'PATCH', pattern: REPORT_PATH, handler: handleAdminUpdateReport },
+  { method: 'DELETE', pattern: VIDEO_PATH, handler: handleDeleteVideo },
 ];
 
 /**

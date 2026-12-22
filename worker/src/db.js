@@ -126,6 +126,8 @@ export async function deleteSession(db, tokenHash) {
  */
 export async function deleteAccount(db, userId) {
   await db.batch([
+    db.prepare('DELETE FROM video_ai_usage WHERE user_id = ?').bind(userId),
+    db.prepare("UPDATE cloud_videos SET created_by_user_id = NULL, created_by_email = '' WHERE created_by_user_id = ?").bind(userId),
     db.prepare('DELETE FROM speech_usage WHERE user_id = ?').bind(userId),
     db.prepare('DELETE FROM issue_reports WHERE user_id = ?').bind(userId),
     db.prepare('DELETE FROM snapshot_chunks WHERE user_id = ?').bind(userId),
@@ -448,4 +450,88 @@ export async function recordSpeechUsage(db, {
     day: dayRes.results[0],
     written: (insertRes.meta?.changes ?? 0) === 1,
   };
+}
+
+const CLOUD_VIDEO_COLUMNS = 'id, lang, youtube_id, title, artist, level, tags_json, cues_json, model, created_by_user_id, created_at, updated_at';
+
+/**
+ * 列出指定語言的雲端共享影片（最新更新在前）。
+ */
+export async function listCloudVideos(db, lang, limit = 100) {
+  const res = await db
+    .prepare(`SELECT ${CLOUD_VIDEO_COLUMNS} FROM cloud_videos WHERE lang = ? ORDER BY updated_at DESC LIMIT ?`)
+    .bind(lang, limit)
+    .all();
+  return res.results || [];
+}
+
+/**
+ * 依語言與 YouTube 11 碼 ID 查雲端影片；不存在回 null。
+ */
+export async function findCloudVideoByYoutubeId(db, lang, youtubeId) {
+  return db
+    .prepare(`SELECT ${CLOUD_VIDEO_COLUMNS} FROM cloud_videos WHERE lang = ? AND youtube_id = ?`)
+    .bind(lang, youtubeId)
+    .first();
+}
+
+/**
+ * 依主鍵 ID 查雲端影片；不存在回 null。
+ */
+export async function findCloudVideoById(db, id) {
+  return db
+    .prepare(`SELECT ${CLOUD_VIDEO_COLUMNS} FROM cloud_videos WHERE id = ?`)
+    .bind(id)
+    .first();
+}
+
+/**
+ * 新增或覆寫一筆雲端解析影片（同一語言＋YouTube ID 只保存最新一份）。
+ */
+export async function upsertCloudVideo(db, {
+  id, lang, youtubeId, title, artist, level, tagsJson, cuesJson, model, userId, email, now,
+}) {
+  await db
+    .prepare(
+      'INSERT INTO cloud_videos(id, lang, youtube_id, title, artist, level, tags_json, cues_json, model, created_by_user_id, created_by_email, created_at, updated_at) '
+        + 'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) '
+        + 'ON CONFLICT(lang, youtube_id) DO UPDATE SET '
+        + 'title = excluded.title, artist = excluded.artist, level = excluded.level, '
+        + 'tags_json = excluded.tags_json, cues_json = excluded.cues_json, model = excluded.model, '
+        + 'updated_at = excluded.updated_at',
+    )
+    .bind(id, lang, youtubeId, title, artist, level, tagsJson, cuesJson, model, userId, normalizeEmail(email), now, now)
+    .run();
+  return findCloudVideoByYoutubeId(db, lang, youtubeId);
+}
+
+/**
+ * 刪除雲端影片：擁有者可刪任意筆；其餘登入者僅能刪除自己建立的影片。
+ */
+export async function deleteCloudVideo(db, { id, actorId, isOwner }) {
+  const res = isOwner
+    ? await db.prepare('DELETE FROM cloud_videos WHERE id = ?').bind(id).run()
+    : await db.prepare('DELETE FROM cloud_videos WHERE id = ? AND created_by_user_id = ?').bind(id, actorId).run();
+  return (res.meta?.changes ?? 0) === 1;
+}
+
+/**
+ * 查詢某位使用者於指定台灣日期（YYYY-MM-DD）已消耗的 AI 影片解析次數。
+ */
+export async function countVideoAiUsageForDay(db, userId, dayKey) {
+  const row = await db
+    .prepare('SELECT COUNT(*) AS count FROM video_ai_usage WHERE user_id = ? AND day_key = ?')
+    .bind(userId, dayKey)
+    .first();
+  return Number(row?.count) || 0;
+}
+
+/**
+ * 寫入一筆成功的 AI 影片解析額度紀錄。
+ */
+export async function recordVideoAiUsage(db, { id, userId, dayKey, youtubeId, now }) {
+  await db
+    .prepare('INSERT INTO video_ai_usage(id, user_id, day_key, youtube_id, created_at) VALUES (?, ?, ?, ?, ?)')
+    .bind(id, userId, dayKey, youtubeId, now)
+    .run();
 }
