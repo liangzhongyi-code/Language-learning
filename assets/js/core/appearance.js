@@ -1,6 +1,14 @@
 /**
  * 外觀設定的合法值。匯入舊備份或手改資料時，逐欄回到安全預設。
  */
+export const DEFAULT_SKIN = 'obsidian';
+export const SKINS = [
+  { value: 'obsidian', label: '極簡墨夜', note: '炭黑專注' },
+  { value: 'midnight', label: '深夜書房', note: '深藍石板' },
+  { value: 'chalkboard', label: '夜間黑板', note: '墨綠粉筆' },
+  { value: 'twilight', label: '暮紫夜讀', note: '深紫溫潤' },
+  { value: 'classroom', label: '日系教室', note: '淺色文具' },
+];
 export const PALETTES = [
   { value: 'classic', label: '經典靛藍', note: '沉靜深藍' },
   { value: 'mono', label: '極簡墨韻', note: '純粹墨黑' },
@@ -21,6 +29,7 @@ export const STYLES = [
 
 export function normalizeAppearance(value) {
   return {
+    skin: SKINS.some((s) => s.value === value?.skin) ? value.skin : DEFAULT_SKIN,
     theme: value?.theme === 'dark' ? 'dark' : 'light',
     palette: PALETTES.some((p) => p.value === value?.palette) ? value.palette : 'classic',
     background: BACKGROUNDS.some((b) => b.value === value?.background) ? value.background : 'plain',

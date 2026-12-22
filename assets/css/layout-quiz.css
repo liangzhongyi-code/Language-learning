@@ -16,7 +16,7 @@
   gap: 12px;
   margin-bottom: 16px;
   padding-bottom: 12px;
-  border-bottom: 2px dashed var(--border-dash);
+  border-bottom: var(--border-w) var(--line-style) var(--border-dash);
   flex-wrap: wrap;
 }
 
@@ -34,7 +34,7 @@
   height: 12px;
   max-width: 340px;
   background: var(--surface);
-  border: 2px solid var(--border-strong);
+  border: var(--border-w) solid var(--border-strong);
   border-radius: var(--radius-pill);
   overflow: hidden;
 }
@@ -49,7 +49,7 @@
     var(--stripe-b) 10px,
     var(--stripe-b) 20px
   );
-  border-right: 2px solid var(--border-strong);
+  border-right: var(--border-w) solid var(--border-strong);
   transition: width var(--t);
 }
 
@@ -140,7 +140,7 @@
 .context {
   margin: 12px 0 0;
   padding: 14px 18px;
-  border: 2px solid var(--border-strong);
+  border: var(--border-w) solid var(--border-strong);
   border-left: 6px solid var(--accent-fill);
   border-radius: var(--radius);
   background: var(--surface-2);
@@ -190,7 +190,7 @@
 
 .translation {
   margin-top: 12px;
-  border: 2px solid var(--border-strong);
+  border: var(--border-w) solid var(--border-strong);
   border-radius: var(--radius);
   background: var(--surface-2);
 }
@@ -253,7 +253,7 @@
   padding: 13px 18px;
   background: var(--surface);
   color: var(--ink);
-  border: 2px solid var(--border-strong);
+  border: var(--border-w) solid var(--border-strong);
   border-radius: var(--radius);
   font-family: inherit;
   font-size: 16px;
@@ -270,7 +270,7 @@
 }
 
 .opt:active:not(:disabled) {
-  transform: translateY(2px);
+  transform: translateY(var(--press-y));
   box-shadow: none;
 }
 
@@ -284,7 +284,7 @@
   height: 26px;
   border-radius: 8px;
   background: var(--surface-2);
-  border: 1.5px solid var(--border-strong);
+  border: var(--border-w-soft) solid var(--border-strong);
   color: var(--ink);
   font-size: 12px;
   font-weight: 800;
@@ -404,7 +404,7 @@
   margin: 16px 0;
   padding: 16px;
   background: var(--surface-2);
-  border: 2px solid var(--border-strong);
+  border: var(--border-w) solid var(--border-strong);
   border-radius: var(--radius);
   font-size: var(--font-size-4);
   line-height: 1.9;
@@ -486,7 +486,7 @@
   padding: 8px 16px;
   background: var(--surface);
   color: var(--ink);
-  border: 2px solid var(--border-strong);
+  border: var(--border-w) solid var(--border-strong);
   border-radius: var(--radius);
   font-family: inherit;
   font-size: 16.5px;
@@ -517,7 +517,7 @@
   height: 22px;
   border-radius: 6px;
   background: var(--surface-2);
-  border: 1.5px solid var(--border-strong);
+  border: var(--border-w-soft) solid var(--border-strong);
   color: var(--ink);
   font-size: 11.5px;
   font-family: var(--font-mono);
@@ -567,7 +567,7 @@
   justify-content: center;
   padding: 7px 3px;
   background: var(--surface);
-  border: 1.5px solid var(--border-strong);
+  border: var(--border-w-soft) solid var(--border-strong);
   border-radius: 10px;
   font-size: 14px;
   cursor: pointer;
@@ -597,7 +597,7 @@
 /* 問題回報展開區 */
 .issue-report {
   margin-top: 16px;
-  border: 2px solid var(--border-strong);
+  border: var(--border-w) solid var(--border-strong);
   border-radius: var(--radius);
   background: var(--surface-2);
 }
@@ -726,7 +726,7 @@
 .wrong {
   padding: 14px 18px;
   background: var(--surface);
-  border: 2px solid var(--border-strong);
+  border: var(--border-w) solid var(--border-strong);
   border-left: 6px solid var(--bad);
   border-radius: var(--radius);
 }
@@ -811,7 +811,7 @@
   flex-direction: column;
   gap: 3px;
   padding: 12px 14px;
-  border: 2px solid var(--border-strong);
+  border: var(--border-w) solid var(--border-strong);
   border-radius: var(--radius-sm);
   background: var(--surface);
   box-shadow: var(--shadow-sm);
@@ -867,7 +867,7 @@
   min-width: 46px;
   min-height: 46px;
   padding: 7px 14px;
-  border: 2px solid var(--border-strong);
+  border: var(--border-w) solid var(--border-strong);
   border-radius: var(--radius-sm);
   background: var(--surface);
   color: var(--ink);
@@ -944,7 +944,7 @@
   text-align: left;
   padding: 16px;
   border-radius: var(--radius);
-  border: 2px solid var(--border-strong);
+  border: var(--border-w) solid var(--border-strong);
   background: var(--surface);
   color: var(--ink);
   box-shadow: var(--shadow-sm);
@@ -1023,7 +1023,7 @@
   padding: 11px 14px;
   border-radius: var(--radius-sm);
   background: var(--surface-2);
-  border: 2px solid var(--border-strong);
+  border: var(--border-w) solid var(--border-strong);
 }
 
 .exam-history-row strong {
@@ -1085,7 +1085,7 @@
   padding: 4px 12px;
   border-radius: var(--radius-pill);
   background: var(--surface-2);
-  border: 2px solid var(--border-strong);
+  border: var(--border-w) solid var(--border-strong);
   font-size: 14px;
   font-weight: 800;
   font-variant-numeric: tabular-nums;
@@ -1172,7 +1172,7 @@
 .exam-flag-btn {
   padding: 5px 12px;
   border-radius: var(--radius-pill);
-  border: 2px solid var(--border-strong);
+  border: var(--border-w) solid var(--border-strong);
   background: var(--surface);
   color: var(--ink);
   font-size: 12px;
@@ -1191,7 +1191,7 @@
   padding: 16px 18px;
   border-radius: var(--radius);
   background: var(--surface-2);
-  border: 2px solid var(--border-strong);
+  border: var(--border-w) solid var(--border-strong);
   color: var(--ink);
 }
 
@@ -1262,7 +1262,7 @@
   text-align: left;
   padding: 13px 16px;
   border-radius: var(--radius);
-  border: 2px solid var(--border-strong);
+  border: var(--border-w) solid var(--border-strong);
   background: var(--surface);
   color: var(--ink);
   font-size: 16px;
@@ -1309,7 +1309,7 @@ button.exam-opt:hover {
   font-weight: 800;
   background: var(--surface-2);
   color: var(--ink);
-  border: 2px solid var(--border-strong);
+  border: var(--border-w) solid var(--border-strong);
 }
 
 .exam-opt.is-selected .exam-opt-num {
@@ -1445,7 +1445,7 @@ button.exam-opt:hover {
   position: relative;
   height: 12px;
   border-radius: var(--radius-pill);
-  border: 2px solid var(--border-strong);
+  border: var(--border-w) solid var(--border-strong);
   background: var(--surface);
   overflow: visible;
 }
@@ -1511,7 +1511,7 @@ button.exam-opt:hover {
 .exam-subject-track {
   position: relative;
   height: 10px;
-  border: 1.5px solid var(--border-strong);
+  border: var(--border-w-soft) solid var(--border-strong);
   border-radius: var(--radius-pill);
   background: var(--surface-2);
 }
@@ -1579,7 +1579,7 @@ button.exam-opt:hover {
   height: 42px;
   flex: 0 0 42px;
   border-radius: 12px;
-  border: 2px solid var(--border-strong);
+  border: var(--border-w) solid var(--border-strong);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -1602,7 +1602,7 @@ button.exam-opt:hover {
   padding: 3px;
   border-radius: var(--radius-pill);
   background: var(--surface);
-  border: 2px solid var(--border-strong);
+  border: var(--border-w) solid var(--border-strong);
   gap: 2px;
 }
 
@@ -1657,7 +1657,7 @@ button.exam-opt:hover {
   height: 38px;
   padding: 0 8px;
   border-radius: 11px;
-  border: 2px solid var(--border-strong);
+  border: var(--border-w) solid var(--border-strong);
   background: var(--surface);
   color: var(--ink);
   font-size: 14px;
@@ -1730,7 +1730,7 @@ button.exam-opt:hover {
   margin-right: 5px;
   vertical-align: -1px;
   background: var(--surface-2);
-  border: 1.5px solid var(--border-strong);
+  border: var(--border-w-soft) solid var(--border-strong);
 }
 
 .exam-dot.is-answered {
@@ -1787,7 +1787,7 @@ button.exam-opt:hover {
   align-items: center;
   padding: 3px 10px;
   border-radius: var(--radius-pill);
-  border: 1.5px solid var(--border-strong);
+  border: var(--border-w-soft) solid var(--border-strong);
   font-size: 12px;
   font-weight: 800;
 }
@@ -1851,7 +1851,7 @@ button.exam-opt:hover {
   text-align: left;
   padding: 14px 16px;
   border-radius: var(--radius);
-  border: 2px solid var(--border-strong);
+  border: var(--border-w) solid var(--border-strong);
   background: var(--surface);
   color: var(--ink);
   box-shadow: var(--shadow-sm);
@@ -1901,7 +1901,7 @@ button.exam-opt:hover {
 .speak-bar-track {
   flex: 1;
   height: 12px;
-  border: 2px solid var(--border-strong);
+  border: var(--border-w) solid var(--border-strong);
   border-radius: var(--radius-pill);
   background: var(--surface);
   overflow: hidden;
@@ -1932,7 +1932,7 @@ button.exam-opt:hover {
   align-items: center;
   padding: 3px 10px;
   border-radius: var(--radius-pill);
-  border: 1.5px solid var(--border-strong);
+  border: var(--border-w-soft) solid var(--border-strong);
   font-size: 12px;
   font-weight: 800;
 }
@@ -2004,7 +2004,7 @@ button.exam-opt:hover {
   gap: 12px;
   padding: 10px 22px 10px 12px;
   border-radius: var(--radius-pill);
-  border: 2px solid var(--border-strong);
+  border: var(--border-w) solid var(--border-strong);
   background: var(--accent);
   color: var(--accent-ink);
   font-size: 16px;
@@ -2024,7 +2024,7 @@ button.exam-opt:hover {
   border-radius: 50%;
   background: var(--surface);
   color: var(--ink);
-  border: 2px solid var(--border-strong);
+  border: var(--border-w) solid var(--border-strong);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -2052,7 +2052,7 @@ button.exam-opt:hover {
 .speak-feedback {
   padding: 16px 18px;
   border-radius: var(--radius);
-  border: 2px solid var(--border-strong);
+  border: var(--border-w) solid var(--border-strong);
   background: var(--surface-2);
   display: flex;
   flex-direction: column;
@@ -2139,7 +2139,7 @@ button.exam-opt:hover {
   padding: 12px 14px;
   border-radius: var(--radius-sm);
   background: var(--surface-2);
-  border: 2px solid var(--border-strong);
+  border: var(--border-w) solid var(--border-strong);
 }
 
 @media (max-width: 640px) {

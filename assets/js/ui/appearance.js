@@ -1,4 +1,4 @@
-import { normalizeAppearance } from '../core/appearance.js';
+import { SKINS, normalizeAppearance } from '../core/appearance.js';
 import { FREQUENCY_PRESETS, normalizeQuizFrequency, frequencySummary } from '../core/quiz-frequency.js';
 import { loadPrefs, savePrefs, PREFS_KEY, PREFS_IMPORTED_EVENT, PREFS_CHANGED_EVENT } from './prefs.js';
 
@@ -14,10 +14,11 @@ function syncSystemEffects() {
 }
 
 /**
- * 同步降特效與自由測驗出題頻率到 DOM，不重建控制項以保留鍵盤焦點。
+ * 同步介面風格、降特效與自由測驗出題頻率到 DOM，不重建控制項以保留鍵盤焦點。
  */
 function apply() {
   const root = document.documentElement;
+  root.dataset.skin = state.skin;
   root.dataset.reducedEffects = String(state.reducedEffects);
   panel?.querySelectorAll('[data-appearance]').forEach((input) => {
     const key = input.dataset.appearance;
@@ -91,8 +92,13 @@ export function appearanceHtml() {
   return `<details class="appearance" data-appearance-panel>
     <summary class="appearance-toggle">設定</summary>
     <section class="appearance-panel" aria-label="學習設定">
-      <div class="appearance-head"><div><h2>學習設定</h2><p>調整自由測驗出題頻率與介面動態，所有頁面即時套用。</p></div>
+      <div class="appearance-head"><div><h2>學習設定</h2><p>調整介面風格、自由測驗出題頻率與介面動態，所有頁面即時套用。</p></div>
         <button type="button" class="appearance-close" data-appearance-close aria-label="關閉設定">×</button></div>
+      <fieldset class="skin-fieldset"><legend>介面風格</legend>
+        <div class="skin-grid">
+          ${SKINS.map((s) => `<label class="skin-card" data-skin-opt="${s.value}"><input type="radio" name="appearance-skin" data-appearance="skin" value="${s.value}"><span class="skin-swatch" aria-hidden="true"><span class="skin-swatch-card"></span><span class="skin-swatch-dot"></span></span><span class="skin-meta"><span class="skin-title">${s.label}</span><small class="skin-note">${s.note}</small></span></label>`).join('')}
+        </div>
+      </fieldset>
       <fieldset class="freq-fieldset"><legend>自由測驗出題頻率</legend>
         <div class="freq-preset-grid">
           ${FREQUENCY_PRESETS.map((p) => {

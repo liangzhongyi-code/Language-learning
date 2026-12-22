@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, statSync, existsSync } from 'node:fs';
 import { join, dirname, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { PALETTES } from '../assets/js/core/appearance.js';
+import { SKINS, PALETTES } from '../assets/js/core/appearance.js';
 
 /**
  * 這一支測的不是行為，而是「架構約定有沒有被違反」。
@@ -278,16 +278,42 @@ test('對比度計算本身正確（自我驗證）', () => {
   assert.equal(Math.round(contrast('#ffffff', '#ffffff')), 1);
 });
 
-test('純淺色日系教室色票（日文／英文）的內文色都在所有表面上達到 WCAG AA 的 4.5:1', () => {
+/**
+ * 展開全部 5 套風格包（日文預設 + 英文教室）的最終色票對照表
+ */
+function allSkinThemes() {
+  const obsidianBase = themeColors(':root {');
+  const obsidianEn = {
+    ...obsidianBase,
+    ...themeColors(":root[data-skin='obsidian'] body[data-lang='en'] {"),
+  };
+  const themes = [
+    ['極簡墨夜（日文／預設）', obsidianBase],
+    ['極簡墨夜（英文教室）', obsidianEn],
+  ];
+  for (const skin of SKINS.filter((item) => item.value !== 'obsidian')) {
+    const skinBase = { ...obsidianBase, ...themeColors(`:root[data-skin='${skin.value}'] {`) };
+    const skinEn = { ...skinBase, ...themeColors(`:root[data-skin='${skin.value}'] body[data-lang='en'] {`) };
+    themes.push([`${skin.label}（日文）`, skinBase], [`${skin.label}（英文教室）`, skinEn]);
+  }
+  return themes;
+}
+
+test('五套完整風格包（日文／英文）的內文色與粉彩卡對比都在所有表面上達到 WCAG AA 的 4.5:1', () => {
   const surfaces = ['--bg', '--surface', '--surface-2', '--surface-3'];
+  const pastels = ['--pastel-mint', '--pastel-sky', '--pastel-butter', '--pastel-peach', '--pastel-lavender', '--pastel-rose'];
   const foregrounds = ['--text', '--dim', '--mute', '--accent', '--ok', '--bad', '--warn'];
 
-  const base = themeColors(':root {');
-  const en = { ...base, ...themeColors("body[data-lang='en'] {") };
   const failures = [];
-  for (const [mode, c] of [['日文／預設', base], ['英文教室', en]]) {
+  for (const [mode, c] of allSkinThemes()) {
     for (const fg of foregrounds) {
       for (const bg of surfaces) {
+        const ratio = contrast(c[fg], c[bg]);
+        if (ratio < 4.5) failures.push(`${mode} ${fg}(${c[fg]}) on ${bg}(${c[bg]}) = ${ratio.toFixed(2)}:1`);
+      }
+    }
+    for (const bg of pastels) {
+      for (const fg of ['--ink', '--dim']) {
         const ratio = contrast(c[fg], c[bg]);
         if (ratio < 4.5) failures.push(`${mode} ${fg}(${c[fg]}) on ${bg}(${c[bg]}) = ${ratio.toFixed(2)}:1`);
       }
@@ -299,30 +325,28 @@ test('純淺色日系教室色票（日文／英文）的內文色都在所有�
   assert.deepEqual(failures, [], `\n${failures.join('\n')}`);
 });
 
-test('純淺色日系教室語法角色色都達到 4.5:1', () => {
+test('五套風格包的語法角色色都達到 4.5:1', () => {
   const expected = [
     '--r-subject', '--r-verb', '--r-object', '--r-time', '--r-place',
     '--r-adjective', '--r-negation', '--r-particle', '--r-other',
   ];
-  const c = themeColors(':root {');
-  const roles = Object.keys(c).filter((name) => name.startsWith('--r-')).sort();
-  assert.deepEqual(roles, [...expected].sort(), '語法角色色票必須完整');
-
   const failures = [];
-  for (const name of roles) {
-    const hex = c[name];
-    const actualBackground = blend(hex, c['--surface'], 0.15);
-    const ratio = contrast(hex, actualBackground);
-    if (ratio < 4.5) failures.push(`${name}(${hex}) on ${actualBackground} = ${ratio.toFixed(2)}:1`);
+  for (const [mode, c] of allSkinThemes()) {
+    const roles = Object.keys(c).filter((name) => name.startsWith('--r-')).sort();
+    assert.deepEqual(roles, [...expected].sort(), `${mode} 語法角色色票必須完整`);
+    for (const name of roles) {
+      const hex = c[name];
+      const actualBackground = blend(hex, c['--surface'], 0.15);
+      const ratio = contrast(hex, actualBackground);
+      if (ratio < 4.5) failures.push(`${mode} ${name}(${hex}) on ${actualBackground} = ${ratio.toFixed(2)}:1`);
+    }
   }
   assert.deepEqual(failures, [], `\n${failures.join('\n')}`);
 });
 
-test('控制項邊界都達到 3:1 且實際套用 --border-strong', () => {
-  const base = themeColors(':root {');
-  const en = { ...base, ...themeColors("body[data-lang='en'] {") };
+test('五套風格包的控制項邊界都達到 3:1 且實際套用 --border-strong', () => {
   const failures = [];
-  for (const [mode, c] of [['日文／預設', base], ['英文教室', en]]) {
+  for (const [mode, c] of allSkinThemes()) {
     for (const bg of ['--bg', '--surface', '--surface-2']) {
       const ratio = contrast(c['--border-strong'], c[bg]);
       if (ratio < 3) failures.push(`${mode} --border-strong on ${bg} = ${ratio.toFixed(2)}:1`);
@@ -340,7 +364,7 @@ test('控制項邊界都達到 3:1 且實際套用 --border-strong', () => {
   assert.match(allCss, /\.lang-switch,\s*\.help-link,\s*\.appearance-toggle,\s*\.appearance-close \{[\s\S]*?border:[^;]*var\(--border-strong\)/);
 });
 
-test('共用導覽列統一由設定面板提供出題頻率與降特效控制，且維持單排收斂', () => {
+test('共用導覽列統一由設定面板提供介面風格、出題頻率與降特效控制，且維持單排收斂', () => {
   const nav = readFileSync(join(ROOT, 'assets/js/ui/nav.js'), 'utf8');
   const appearance = readFileSync(join(ROOT, 'assets/js/ui/appearance.js'), 'utf8');
   const prefs = readFileSync(join(ROOT, 'assets/js/ui/prefs.js'), 'utf8');
@@ -350,14 +374,16 @@ test('共用導覽列統一由設定面板提供出題頻率與降特效控制�
   assert.doesNotMatch(nav, /themeToggleHtml|bindThemeToggle|data-theme-toggle/, '不保留第二個獨立主題入口');
   assert.equal((nav.match(/bindAppearance\(\);/g) || []).length, 2, '兩種導覽都必須直接綁定設定面板');
   assert.match(nav, /class="nav-more"/, '語言導覽列須將次要分頁收斂於更多下拉選單');
+  assert.match(appearance, /data-appearance="skin"/);
   assert.match(appearance, /data-appearance="reducedEffects"/);
   assert.match(appearance, /data-freq-preset/);
   assert.match(appearance, /addEventListener\(PREFS_IMPORTED_EVENT, reload\)/);
   assert.equal((nav.match(/\$\{appearanceHtml\(\)\}/g) || []).length, 2);
   assert.match(appearance, /savePrefs\(\{ \.\.\.loadPrefs\(\), \.\.\.state \}\)/);
   assert.match(backup, /dispatchEvent\(new Event\(PREFS_IMPORTED_EVENT\)\)/);
-  assert.match(prefs, /theme:\s*'light'/);
+  assert.match(prefs, /skin:\s*'obsidian'/);
   assert.match(boot, /localStorage\.getItem\('lang-learn\.prefs\.v1'\)/);
+  assert.match(boot, /dataset\.skin\s*=/);
   const hoverAt = catalogCss.indexOf('.blk.clickable:hover {');
   assert.ok(hoverAt >= 0, 'layout-catalog.css 應定義 .blk.clickable:hover');
   const hover = catalogCss.slice(hoverAt, catalogCss.indexOf('}', hoverAt));

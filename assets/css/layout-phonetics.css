@@ -64,7 +64,7 @@
   min-width: 0;
   padding: 11px 6px;
   background: var(--surface);
-  border: 2px solid var(--border-strong);
+  border: var(--border-w) solid var(--border-strong);
   border-radius: 14px;
   box-shadow: var(--shadow-sm);
   color: var(--ink);
@@ -80,7 +80,7 @@
 }
 
 .kana:active {
-  transform: translateY(2px);
+  transform: translateY(var(--press-y));
   box-shadow: none;
 }
 
@@ -276,7 +276,7 @@
   padding: 14px 18px;
   border-radius: var(--radius);
   background: var(--pastel-mint);
-  border: 2px solid var(--border-strong);
+  border: var(--border-w) solid var(--border-strong);
   box-shadow: var(--shadow-sm);
   color: var(--ink);
   flex-shrink: 0;

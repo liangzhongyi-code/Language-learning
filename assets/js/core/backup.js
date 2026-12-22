@@ -11,7 +11,7 @@
 
 import { validatePlainJson, validateStats, validateProgress } from './learning-schema.js';
 import { BACKUP_JSON_MAX_BYTES } from './backup-limits.js';
-import { PALETTES, BACKGROUNDS, STYLES } from './appearance.js';
+import { SKINS, PALETTES, BACKGROUNDS, STYLES } from './appearance.js';
 import { FREQUENCY_PRESET_VALUES, WEAK_WEIGHT_STEPS, MASTERED_WEIGHT_STEPS } from './quiz-frequency.js';
 
 /**
@@ -36,6 +36,7 @@ const isPlainObject = (v) => typeof v === 'object' && v !== null && !Array.isArr
 const own = (value, key) => Object.prototype.hasOwnProperty.call(value, key);
 const boolPrefs = new Set(['reducedEffects', 'grammarLines', 'keyboardSeen', 'hideKanji']);
 const prefModes = {
+  skin: SKINS.map(item => item.value),
   theme: ['dark', 'light'],
   palette: PALETTES.map(item => item.value),
   background: BACKGROUNDS.map(item => item.value),

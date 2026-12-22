@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
-import { PALETTES, BACKGROUNDS, STYLES, normalizeAppearance } from '../assets/js/core/appearance.js';
+import { SKINS, DEFAULT_SKIN, PALETTES, BACKGROUNDS, STYLES, normalizeAppearance } from '../assets/js/core/appearance.js';
 import { FREQUENCY_PRESETS, normalizeQuizFrequency, frequencySummary } from '../assets/js/core/quiz-frequency.js';
 
 /**
@@ -15,7 +15,8 @@ function harness(initial = {}, fail = false, navEntry = null, { mode = 'off', an
   const listeners = new Map();
   const docListeners = new Map();
   const controls = [
-    { type: 'checkbox', dataset: { appearance: 'reducedEffects' } },
+    ...SKINS.map((s) => ({ type: 'radio', value: s.value, checked: false, dataset: { appearance: 'skin' } })),
+    { type: 'checkbox', checked: false, dataset: { appearance: 'reducedEffects' } },
   ];
   const status = { textContent: '' };
   const systemNote = { hidden: true };
@@ -54,22 +55,33 @@ function harness(initial = {}, fail = false, navEntry = null, { mode = 'off', an
   const banners = [];
   const renderLegacyBanner = (anchor, base) => { banners.push({ anchor, base }); return null; };
   const api = vm.runInNewContext(code + '\n({setAppearance, setQuizFrequency, bindAppearance, renderNav, renderRootNav, canonicalCloudHref});',
-    { window, document, Event, PALETTES, BACKGROUNDS, STYLES, normalizeAppearance, FREQUENCY_PRESETS, normalizeQuizFrequency, frequencySummary, renderLegacyBanner, cloudMode: () => mode, CLOUD_CONFIG: {} },
+    { window, document, Event, SKINS, DEFAULT_SKIN, PALETTES, BACKGROUNDS, STYLES, normalizeAppearance, FREQUENCY_PRESETS, normalizeQuizFrequency, frequencySummary, renderLegacyBanner, cloudMode: () => mode, CLOUD_CONFIG: {} },
     { importModuleDynamically: async () => ({ mountCloudView() {} }) });
   if (navEntry) api[navEntry]();
   else api.bindAppearance();
   return { ...api, banners, docListeners, values, key, window, document, controls, status, systemNote, media, panel, content, change: (input) => panelListeners.get('change')({ target: input }), toggle: () => panelListeners.get('toggle')(), allowStorage() { blocked = false; } };
 }
 
-test('根頁與語言內頁提供單排導覽列與設定面板，且不輸出舊深淺／多色票選項', () => {
+test('根頁與語言內頁提供單排導覽列與設定面板，含五套風格包切換且不輸出舊版拆分選項', () => {
   for (const navEntry of ['renderNav', 'renderRootNav']) {
     const h = harness({}, false, navEntry);
     assert.equal((h.document.body.html.match(/data-appearance-panel/g) || []).length, 1);
     assert.doesNotMatch(h.document.body.html, /data-theme-toggle/);
     assert.doesNotMatch(h.document.body.html, /data-appearance="theme"/);
     assert.doesNotMatch(h.document.body.html, /data-appearance="palette"/);
+    assert.match(h.document.body.html, /data-appearance="skin"/);
+    assert.match(h.document.body.html, /data-skin-opt="obsidian"/);
+    assert.match(h.document.body.html, /data-skin-opt="midnight"/);
+    assert.match(h.document.body.html, /data-skin-opt="chalkboard"/);
+    assert.match(h.document.body.html, /data-skin-opt="twilight"/);
+    assert.match(h.document.body.html, /data-skin-opt="classroom"/);
     assert.match(h.document.body.html, /data-appearance="reducedEffects"/);
+    assert.equal(h.document.documentElement.dataset.skin, 'obsidian');
     assert.equal(h.document.documentElement.dataset.reducedEffects, 'false');
+    const midnight = h.controls.find((c) => c.dataset.appearance === 'skin' && c.value === 'midnight');
+    h.change(midnight);
+    assert.equal(h.document.documentElement.dataset.skin, 'midnight');
+    assert.equal(JSON.parse(h.values.get(h.key)).skin, 'midnight');
     const reduced = h.controls.find((c) => c.dataset.appearance === 'reducedEffects');
     reduced.checked = true;
     h.change(reduced);
@@ -113,14 +125,18 @@ test('儲存被拒絕後切換設定仍保留本頁狀態並明確提醒', () =>
 });
 
 test('備份匯入與其他分頁變更會同步根節點和已展開面板', () => {
-  const h = harness({ reducedEffects: false });
-  h.values.set(h.key, JSON.stringify({ reducedEffects: true }));
+  const h = harness({ skin: 'obsidian', reducedEffects: false });
+  h.values.set(h.key, JSON.stringify({ skin: 'twilight', reducedEffects: true }));
   h.window.dispatchEvent(new Event('lang-learn:prefs-imported'));
+  assert.equal(h.document.documentElement.dataset.skin, 'twilight');
   assert.equal(h.document.documentElement.dataset.reducedEffects, 'true');
+  assert.equal(h.controls.find((c) => c.value === 'twilight').checked, true);
   assert.equal(h.controls.find((c) => c.type === 'checkbox').checked, true);
-  h.values.set(h.key, JSON.stringify({ reducedEffects: false }));
+  h.values.set(h.key, JSON.stringify({ skin: 'classroom', reducedEffects: false }));
   h.window.dispatchEvent({ type: 'storage', key: h.key });
+  assert.equal(h.document.documentElement.dataset.skin, 'classroom');
   assert.equal(h.document.documentElement.dataset.reducedEffects, 'false');
+  assert.equal(h.controls.find((c) => c.value === 'classroom').checked, true);
   assert.equal(h.controls.find((c) => c.type === 'checkbox').checked, false);
 });
 

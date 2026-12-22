@@ -21,8 +21,9 @@ export const PREFS_CHANGED_EVENT = 'lang-learn:prefs-changed';
 
 const DEFAULTS = {
   /**
-   * 全站已統一為純淺色日系教室風；保留既有鍵名以相容歷史 v1/v2 備份匯入。
+   * 完整風格包（預設極簡墨夜 obsidian）；保留舊 theme/palette/background/style 鍵名以相容歷史備份匯入。
    */
+  skin: 'obsidian',
   theme: 'light',
   palette: 'classic',
   background: 'plain',
