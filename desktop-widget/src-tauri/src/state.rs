@@ -10,13 +10,88 @@ pub const REMOTE_HOME_URL: &str = "https://lang-learn.lang-learn.workers.dev/ja/
 pub const RELEASE_PAGE_URL: &str =
     "https://github.com/liangzhongyi-code/Language-learning/releases";
 
-pub const ALLOWED_SHORTCUTS: &[&str] = &[
-    "Alt+Q",
-    "Ctrl+Shift+L",
-    "Ctrl+Alt+K",
-    "Alt+Space",
-    "Ctrl+Shift+Q",
+pub const FORBIDDEN_SHORTCUTS: &[&str] = &["Alt+F4", "Ctrl+Alt+Delete"];
+
+const VALID_MODIFIERS: &[&str] = &["Ctrl", "Alt", "Shift", "Super"];
+const VALID_SPECIAL_KEYS: &[&str] = &[
+    "Space",
+    "Tab",
+    "Backquote",
+    "Minus",
+    "Equal",
+    "BracketLeft",
+    "BracketRight",
+    "Comma",
+    "Period",
+    "Slash",
+    "Up",
+    "Down",
+    "Left",
+    "Right",
+    "Home",
+    "End",
+    "PageUp",
+    "PageDown",
+    "Insert",
+    "Delete",
 ];
+
+fn is_fn_key(key: &str) -> bool {
+    matches!(
+        key,
+        "F1" | "F2"
+            | "F3"
+            | "F4"
+            | "F5"
+            | "F6"
+            | "F7"
+            | "F8"
+            | "F9"
+            | "F10"
+            | "F11"
+            | "F12"
+    )
+}
+
+/// 驗證使用者自訂的快捷鍵字串：
+/// - 允許「Ctrl/Alt/Shift/Super + 主鍵」或單獨功能鍵 F1–F12
+/// - 拒絕單按字元／只按 Shift+字元（防打字誤觸）與系統保留鍵（Alt+F4、Ctrl+Alt+Delete）
+pub fn is_valid_shortcut(raw: &str) -> bool {
+    if raw.is_empty() || raw.len() > 48 || FORBIDDEN_SHORTCUTS.contains(&raw) {
+        return false;
+    }
+    let parts: Vec<&str> = raw.split('+').collect();
+    if parts.is_empty() || parts.len() > 5 {
+        return false;
+    }
+    let primary = parts[parts.len() - 1];
+    let mods = &parts[..parts.len() - 1];
+
+    let mut seen_mods = Vec::with_capacity(mods.len());
+    for m in mods {
+        if !VALID_MODIFIERS.contains(m) || seen_mods.contains(m) {
+            return false;
+        }
+        seen_mods.push(*m);
+    }
+
+    let fn_key = is_fn_key(primary);
+    let single_alnum = primary.len() == 1
+        && primary
+            .bytes()
+            .all(|b| b.is_ascii_uppercase() || b.is_ascii_digit());
+    let valid_primary = fn_key || single_alnum || VALID_SPECIAL_KEYS.contains(&primary);
+    if !valid_primary {
+        return false;
+    }
+    if !fn_key && mods.is_empty() {
+        return false;
+    }
+    if !fn_key && mods.len() == 1 && mods[0] == "Shift" {
+        return false;
+    }
+    true
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum WidgetMode {
@@ -107,7 +182,7 @@ impl WidgetPrefs {
             WidgetMode::Pet => "pet".to_string(),
             WidgetMode::Mini | WidgetMode::Full => "mini".to_string(),
         };
-        if !ALLOWED_SHORTCUTS.contains(&self.shortcut.as_str()) {
+        if !is_valid_shortcut(&self.shortcut) {
             self.shortcut = DEFAULT_SHORTCUT.to_string();
         }
         self
@@ -236,6 +311,16 @@ mod tests {
         let norm = WidgetPrefs::from_json_lossy(bad_sc);
         assert_eq!(norm.mode, "mini");
         assert_eq!(norm.shortcut, DEFAULT_SHORTCUT);
+
+        // 支援自訂任意合法組合鍵，拒絕危險鍵與單按字母
+        assert!(is_valid_shortcut("Ctrl+Shift+A"));
+        assert!(is_valid_shortcut("Alt+Z"));
+        assert!(is_valid_shortcut("F9"));
+        assert!(is_valid_shortcut("Ctrl+Alt+1"));
+        assert!(!is_valid_shortcut("A"));
+        assert!(!is_valid_shortcut("Shift+A"));
+        assert!(!is_valid_shortcut("Alt+F4"));
+        assert!(!is_valid_shortcut("Ctrl+Alt+Delete"));
     }
 
     #[test]

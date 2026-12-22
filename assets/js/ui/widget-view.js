@@ -10,6 +10,7 @@ import { loadWords } from '../data/catalog.js';
 import {
   WIDGET_KANA_GROUPS,
   WIDGET_CYCLE_OPTIONS,
+  DEFAULT_WIDGET_SHORTCUT,
   buildWidgetKanaEntries,
   filterWidgetKana,
   normalizeWidgetState,
@@ -22,6 +23,7 @@ import {
   buildKanaQuestion,
   buildWidgetWordPool,
   buildWordQuestion,
+  formatShortcutFromKeyEvent,
 } from '../core/widget-kana.js';
 import { speak, isSupported as speechSupported } from './speech.js';
 import { getLearningStore } from './platform/learning-store.js';
@@ -49,7 +51,6 @@ const QUIZ_MODE_LABELS = {
   'romaji-to-glyph': '看音選字',
   'audio-to-glyph': '聽音選字',
 };
-const SHORTCUT_CHOICES = ['Alt+Q', 'Ctrl+Shift+L', 'Ctrl+Alt+K', 'Alt+Space', 'Ctrl+Shift+Q'];
 
 const esc = (s) => String(s ?? '')
   .replace(/&/g, '&amp;')
@@ -91,6 +92,8 @@ export async function mountWidget(root) {
   let cycleTimer = null;
   let isHovering = false;
   let settingsOpen = false;
+  let recordingShortcut = false;
+  let shortcutMsg = '';
   let updateInfo = {
     status: 'idle',
     message: desktop.desktop
@@ -257,7 +260,7 @@ export async function mountWidget(root) {
         <div class="w-pet-sub">${esc(sub)}</div>
         <div class="w-pet-actions">
           <button type="button" class="w-pet-mini-btn" data-action="speak-current" title="發音" aria-label="發音">${state.muted ? '🔇' : '🔊'}</button>
-          <button type="button" class="w-pet-mini-btn" data-action="pet-next" title="下一個" aria-label="下一個">↻</button>
+          <button type="button" class="w-pet-mini-btn" data-action="pet-next" title="下一個" aria-label="下一個">→</button>
           <button type="button" class="w-pet-mini-btn primary" data-action="to-mini" title="展開練習" aria-label="展開練習">展開</button>
         </div>
       </div>`;
@@ -434,12 +437,14 @@ export async function mountWidget(root) {
 
         <div class="w-set-group">
           <div class="w-set-title">Windows 桌寵系統功能</div>
-          <label class="w-row">
-            <span>快速隱藏／顯示快捷鍵</span>
-            <select data-setting="shortcut" ${desktop.desktop ? '' : 'disabled'}>
-              ${SHORTCUT_CHOICES.map((sc) => `<option value="${sc}" ${desktop.shortcut === sc ? 'selected' : ''}>${sc}</option>`).join('')}
-            </select>
-          </label>
+          <div class="w-row">
+            <span>隱藏／顯示快捷鍵</span>
+            <div class="w-shortcut-ctrl">
+              <button type="button" class="w-shortcut-btn${recordingShortcut ? ' is-recording' : ''}" data-action="record-shortcut" aria-pressed="${recordingShortcut}" title="點擊後按下想要的組合鍵（Esc 取消）">${recordingShortcut ? '請按組合鍵…' : esc(desktop.shortcut)}</button>
+              ${desktop.shortcut !== DEFAULT_WIDGET_SHORTCUT ? '<button type="button" class="w-shortcut-reset" data-action="reset-shortcut" title="恢復預設 Alt+Q">重設</button>' : ''}
+            </div>
+          </div>
+          ${shortcutMsg ? `<div class="w-shortcut-hint" role="status">${esc(shortcutMsg)}</div>` : ''}
           <label class="w-row">
             <span>永遠置頂</span>
             <input type="checkbox" data-setting="alwaysOnTop" ${desktop.alwaysOnTop ? 'checked' : ''} ${desktop.desktop ? '' : 'disabled'}>
@@ -599,10 +604,22 @@ export async function mountWidget(root) {
       render();
     } else if (action === 'open-settings') {
       settingsOpen = true;
+      recordingShortcut = false;
       render();
     } else if (action === 'close-settings') {
       settingsOpen = false;
+      recordingShortcut = false;
+      shortcutMsg = '';
       render();
+    } else if (action === 'record-shortcut') {
+      recordingShortcut = !recordingShortcut;
+      shortcutMsg = recordingShortcut
+        ? '請按下組合鍵（例：Ctrl+Shift+A、Alt+Z、F9），按 Esc 取消。'
+        : '';
+      render();
+    } else if (action === 'reset-shortcut') {
+      recordingShortcut = false;
+      await applyShortcutChange(DEFAULT_WIDGET_SHORTCUT);
     } else if (action === 'cycle-script') {
       const order = ['hiragana', 'katakana', 'mixed'];
       const next = order[(order.indexOf(state.script) + 1) % order.length];
@@ -718,17 +735,46 @@ export async function mountWidget(root) {
       } catch {
         el.checked = desktop.autostart;
       }
-    } else if (key === 'shortcut') {
-      try {
-        await setDesktopShortcut(el.value);
-        desktop = { ...desktop, shortcut: el.value };
-      } catch (err) {
-        el.value = desktop.shortcut;
-        updateInfo = { ...updateInfo, message: `快捷鍵註冊失敗：${err?.message || '可能已被其他軟體佔用'}` };
-        render();
-      }
     }
   });
+
+  async function applyShortcutChange(shortcut) {
+    if (!desktop.desktop) {
+      desktop = { ...desktop, shortcut };
+      shortcutMsg = `已測試錄製「${shortcut}」（Windows 桌寵版會註冊為系統全域快捷鍵）。`;
+      render();
+      return;
+    }
+    try {
+      await setDesktopShortcut(shortcut);
+      desktop = { ...desktop, shortcut };
+      shortcutMsg = `已套用全域快捷鍵「${shortcut}」。`;
+    } catch (err) {
+      shortcutMsg = `快捷鍵註冊失敗：${err?.message || '可能已被其他軟體佔用'}，已維持「${desktop.shortcut}」。`;
+    }
+    render();
+  }
+
+  window.addEventListener('keydown', (event) => {
+    if (!recordingShortcut || !settingsOpen) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const res = formatShortcutFromKeyEvent(event);
+    if (res.pending) return;
+    if (res.cancel) {
+      recordingShortcut = false;
+      shortcutMsg = '';
+      render();
+      return;
+    }
+    if (!res.ok) {
+      shortcutMsg = res.reason;
+      render();
+      return;
+    }
+    recordingShortcut = false;
+    void applyShortcutChange(res.shortcut);
+  }, true);
 
   /* 接收來自系統匣選單的狀態切換事件 */
   onDesktopEvent((detail) => {

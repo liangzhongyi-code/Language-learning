@@ -34,6 +34,100 @@ export const WIDGET_SCRIPTS = Object.freeze(['hiragana', 'katakana', 'mixed']);
 export const WIDGET_QUIZ_MODES = Object.freeze(['glyph-to-romaji', 'romaji-to-glyph', 'audio-to-glyph']);
 export const WIDGET_CYCLE_OPTIONS = Object.freeze([0, 15, 30, 60]);
 export const WIDGET_VIEW_MODES = Object.freeze(['pet', 'mini']);
+export const DEFAULT_WIDGET_SHORTCUT = 'Alt+Q';
+
+const SHORTCUT_CODE_MAP = Object.freeze({
+  Space: 'Space',
+  Tab: 'Tab',
+  Backquote: 'Backquote',
+  Minus: 'Minus',
+  Equal: 'Equal',
+  BracketLeft: 'BracketLeft',
+  BracketRight: 'BracketRight',
+  Comma: 'Comma',
+  Period: 'Period',
+  Slash: 'Slash',
+  ArrowUp: 'Up',
+  ArrowDown: 'Down',
+  ArrowLeft: 'Left',
+  ArrowRight: 'Right',
+  Home: 'Home',
+  End: 'End',
+  PageUp: 'PageUp',
+  PageDown: 'PageDown',
+  Insert: 'Insert',
+  Delete: 'Delete',
+});
+
+const MODIFIER_ONLY_CODES = new Set([
+  'ControlLeft', 'ControlRight', 'AltLeft', 'AltRight',
+  'ShiftLeft', 'ShiftRight', 'MetaLeft', 'MetaRight',
+]);
+
+const FORBIDDEN_SHORTCUTS = new Set(['Alt+F4', 'Ctrl+Alt+Delete']);
+
+function normalizePrimaryKeyCode(code) {
+  if (typeof code !== 'string' || !code || MODIFIER_ONLY_CODES.has(code)) return null;
+  if (/^Key([A-Z])$/.test(code)) return code.slice(3);
+  if (/^Digit([0-9])$/.test(code)) return code.slice(5);
+  if (/^F([1-9]|1[0-2])$/.test(code)) return code;
+  if (Object.prototype.hasOwnProperty.call(SHORTCUT_CODE_MAP, code)) return SHORTCUT_CODE_MAP[code];
+  return null;
+}
+
+/**
+ * 將鍵盤事件轉成 Tauri GlobalShortcut 標準字串（優先使用 event.code，開注音／日文輸入法也能精準錄製）。
+ * 回傳 { ok: true, shortcut }、{ ok: false, pending: true }（僅按修飾鍵中）或 { ok: false, reason }。
+ */
+export function formatShortcutFromKeyEvent(ev) {
+  if (!ev || typeof ev !== 'object') return { ok: false, reason: '無效的按鍵輸入。' };
+  if (ev.code === 'Escape' || ev.key === 'Escape') return { ok: false, cancel: true };
+  if (MODIFIER_ONLY_CODES.has(ev.code)) return { ok: false, pending: true };
+  const primary = normalizePrimaryKeyCode(ev.code);
+  if (!primary) return { ok: false, reason: '此按鍵不支援，請改用英文字母、數字、方向鍵、空白鍵或 F1–F12。' };
+
+  const mods = [];
+  if (ev.ctrlKey) mods.push('Ctrl');
+  if (ev.altKey) mods.push('Alt');
+  if (ev.shiftKey) mods.push('Shift');
+  if (ev.metaKey) mods.push('Super');
+
+  const isFnKey = /^F([1-9]|1[0-2])$/.test(primary);
+  if (!isFnKey && mods.length === 0) {
+    return { ok: false, reason: '請搭配 Ctrl、Alt 或 Shift（單獨功能鍵限 F1–F12），避免平常打字誤觸。' };
+  }
+  if (!isFnKey && mods.length === 1 && mods[0] === 'Shift') {
+    return { ok: false, reason: '只按 Shift＋字元會干擾打字，請加按 Ctrl 或 Alt。' };
+  }
+
+  const shortcut = [...mods, primary].join('+');
+  if (FORBIDDEN_SHORTCUTS.has(shortcut)) {
+    return { ok: false, reason: `${shortcut} 為系統保留按鍵，請換一組快捷鍵。` };
+  }
+  return { ok: true, shortcut };
+}
+
+/**
+ * 驗證已保存的快捷鍵字串格式是否合法。
+ */
+export function isValidShortcutString(raw) {
+  if (typeof raw !== 'string' || !raw || raw.length > 48) return false;
+  if (FORBIDDEN_SHORTCUTS.has(raw)) return false;
+  const parts = raw.split('+');
+  if (!parts.length || parts.length > 5) return false;
+  const primary = parts[parts.length - 1];
+  const mods = parts.slice(0, -1);
+  const validMods = new Set(['Ctrl', 'Alt', 'Shift', 'Super']);
+  if (new Set(mods).size !== mods.length || mods.some((m) => !validMods.has(m))) return false;
+  const isFnKey = /^F([1-9]|1[0-2])$/.test(primary);
+  const isPrimary = isFnKey
+    || /^[A-Z0-9]$/.test(primary)
+    || Object.values(SHORTCUT_CODE_MAP).includes(primary);
+  if (!isPrimary) return false;
+  if (!isFnKey && mods.length === 0) return false;
+  if (!isFnKey && mods.length === 1 && mods[0] === 'Shift') return false;
+  return true;
+}
 
 const SAME_SOUND = [['o', 'wo'], ['ji', 'di'], ['zu', 'du']];
 const soundOf = (romaji) => SAME_SOUND.find((set) => set.includes(romaji))?.[0] ?? romaji;

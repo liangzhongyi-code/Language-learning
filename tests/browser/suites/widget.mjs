@@ -38,17 +38,25 @@ export async function run({ page, origin }) {
   await page.locator('[data-content="words"]').click();
   await page.waitForSelector('.w-quiz-main.is-word');
 
-  /* 開啟設定抽屜檢查透明度、輪播與檢查更新 */
+  /* 開啟設定抽屜檢查自訂快捷鍵錄製與檢查更新 */
   await page.locator('[data-action="open-settings"]').click();
   await page.waitForSelector('.w-drawer:not([hidden])');
+  await page.locator('[data-action="record-shortcut"]').click();
+  await page.keyboard.press('Control+Shift+KeyZ');
+  const recordedText = await page.locator('[data-action="record-shortcut"]').textContent();
+  assert.equal(recordedText?.trim(), 'Ctrl+Shift+Z', '應支援按下組合鍵自訂快捷鍵');
+  await page.locator('[data-action="reset-shortcut"]').click();
+  assert.equal((await page.locator('[data-action="record-shortcut"]').textContent())?.trim(), 'Alt+Q', '重設應恢復預設 Alt+Q');
   await page.locator('[data-action="check-update"]').click();
   const updateMsg = await page.locator('[data-update-msg]').textContent();
   assert.ok(updateMsg && updateMsg.length > 0, '點擊檢查更新應回報狀態');
   await page.locator('[data-action="close-settings"]').click();
 
-  /* 縮成桌寵極小待機態再展開 */
+  /* 縮成桌寵極小待機態：驗證下一個按鈕為右箭頭 → 再展開 */
   await page.locator('.w-topbar [data-action="to-pet"]').click();
   await page.waitForSelector('.w-shell.mode-pet');
+  const nextArrow = await page.locator('[data-action="pet-next"]').textContent();
+  assert.equal(nextArrow?.trim(), '→', '最小模式的下一個按鈕應為右箭頭 →');
   const box = await page.locator('.w-shell.mode-pet').boundingBox();
   assert.ok(box && box.width <= 130 && box.height <= 130, `桌寵待機態尺寸應 <= 130px，實際 ${box?.width}x${box?.height}`);
 

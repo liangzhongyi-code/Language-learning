@@ -2,8 +2,8 @@ mod state;
 
 use serde::Serialize;
 use state::{
-    allowed_widget_url, clamp_to_work_area, corner_position, load_prefs, save_prefs, WidgetMode,
-    WidgetPrefs, ALLOWED_SHORTCUTS, RELEASE_PAGE_URL, REMOTE_HOME_URL, REMOTE_WIDGET_URL,
+    allowed_widget_url, clamp_to_work_area, corner_position, is_valid_shortcut, load_prefs,
+    save_prefs, WidgetMode, WidgetPrefs, RELEASE_PAGE_URL, REMOTE_HOME_URL, REMOTE_WIDGET_URL,
 };
 use std::path::PathBuf;
 use std::sync::Mutex;
@@ -304,8 +304,8 @@ fn widget_set_shortcut(
     shortcut: String,
 ) -> Result<(), String> {
     ensure_trusted_caller(&window)?;
-    if !ALLOWED_SHORTCUTS.contains(&shortcut.as_str()) {
-        return Err("不支援此快捷鍵組合。".into());
+    if !is_valid_shortcut(&shortcut) {
+        return Err("不支援此快捷鍵組合，請搭配 Ctrl / Alt 或使用 F1–F12。".into());
     }
     let state = app.state::<ManagedState>();
     let prev = state.prefs.lock().map_err(|_| "讀取設定失敗")?.shortcut.clone();

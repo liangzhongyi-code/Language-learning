@@ -18,6 +18,8 @@ import {
   buildKanaQuestion,
   buildWidgetWordPool,
   buildWordQuestion,
+  formatShortcutFromKeyEvent,
+  isValidShortcutString,
 } from '../assets/js/core/widget-kana.js';
 
 const entries = buildWidgetKanaEntries(kana);
@@ -122,4 +124,25 @@ test('設定與進度正規化支援全版本向下相容，損壞或非法值�
   assert.deepEqual(fallback.unlockedGroups, ['a']);
   assert.equal(fallback.content, 'kana');
   assert.equal(fallback.viewMode, 'mini');
+});
+
+test('自訂快捷鍵錄製支援任意合法組合鍵與注音環境下的 event.code，並擋掉單字元與系統保留鍵', () => {
+  assert.deepEqual(
+    formatShortcutFromKeyEvent({ code: 'KeyZ', key: 'ㄈ', ctrlKey: true, altKey: false, shiftKey: true, metaKey: false }),
+    { ok: true, shortcut: 'Ctrl+Shift+Z' },
+  );
+  assert.deepEqual(
+    formatShortcutFromKeyEvent({ code: 'F9', key: 'F9', ctrlKey: false, altKey: false, shiftKey: false, metaKey: false }),
+    { ok: true, shortcut: 'F9' },
+  );
+  assert.equal(formatShortcutFromKeyEvent({ code: 'ControlLeft', ctrlKey: true }).pending, true);
+  assert.equal(formatShortcutFromKeyEvent({ code: 'Escape', key: 'Escape' }).cancel, true);
+  assert.equal(formatShortcutFromKeyEvent({ code: 'KeyA', key: 'a' }).ok, false);
+  assert.equal(formatShortcutFromKeyEvent({ code: 'KeyA', key: 'A', shiftKey: true }).ok, false);
+  assert.equal(formatShortcutFromKeyEvent({ code: 'F4', key: 'F4', altKey: true }).ok, false);
+
+  assert.equal(isValidShortcutString('Ctrl+Alt+Space'), true);
+  assert.equal(isValidShortcutString('F8'), true);
+  assert.equal(isValidShortcutString('Alt+F4'), false);
+  assert.equal(isValidShortcutString('A'), false);
 });
