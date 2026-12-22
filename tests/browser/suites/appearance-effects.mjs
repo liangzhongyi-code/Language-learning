@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
 
 /**
- * 雙風格包（預設極簡墨夜 obsidian ＋ 原版日系教室 classroom）、單排導覽列與降特效無障礙回歸驗證：
+ * 雙風格包（預設極簡墨夜 obsidian ＋ 原版日系教室 classroom）、單排導覽列與系統減少動態回歸驗證：
  * - 大廳、日文首頁、英文首頁、日文測驗頁在 320/375/1280px 零水平溢出。
  * - 預設極簡墨夜（炭黑畫布＋高對比卡片）與原版日系教室切換、跨頁記憶正常生效。
  * - 切換至日系教室後，日文薄荷綠與英文天藍畫布正常區分。
- * - 單排導覽列「更多 ▾」下拉選單與設定面板（風格包、出題頻率、降特效、Escape 焦點回歸）正常互動。
- * - 手動「降低特效」與系統 prefers-reduced-motion: reduce 皆能關閉導覽列模糊。
+ * - 單排導覽列「更多 ▾」下拉選單與設定面板（雙風格包、出題頻率、Escape 焦點回歸，且不再顯示手動降低特效開關）正常互動。
+ * - 系統 prefers-reduced-motion: reduce 自動關閉導覽列模糊。
  */
 export async function run({ page, origin }) {
   const routes = ['/index.html', '/ja/index.html', '/en/index.html', '/ja/quiz.html'];
@@ -71,36 +71,22 @@ export async function run({ page, origin }) {
   assert.equal(enClassroom.skin, 'classroom', '切換風格後跨頁應維持所選風格');
   assert.equal(enClassroom.bg, 'rgb(244, 248, 253)', '日系教室英文頁底色應為天藍紙色');
 
-  /* 切回極簡墨夜，並驗證鍵盤 Escape 焦點回歸與手動降特效關閉 backdrop-filter */
+  /* 切回極簡墨夜，驗證不再顯示手動降低特效開關，且鍵盤 Escape 焦點回歸正常 */
   await page.locator('.appearance-toggle').click();
   await page.waitForSelector('.appearance-panel');
+  assert.equal(await page.locator('[data-appearance="reducedEffects"]').count(), 0, '設定面板不應再顯示手動降低特效開關');
   await page.locator('label[data-skin-opt="obsidian"]').click();
   const blurBefore = await page.evaluate(() => getComputedStyle(document.querySelector('.topbar')).backdropFilter);
   assert.notEqual(blurBefore, 'none', '預設狀態下導覽列具備輕微模糊');
-
-  await page.locator('[data-appearance="reducedEffects"]').check();
-  const afterReduced = await page.evaluate(() => ({
-    attr: document.documentElement.dataset.reducedEffects,
-    blur: getComputedStyle(document.querySelector('.topbar')).backdropFilter,
-  }));
-  assert.equal(afterReduced.attr, 'true');
-  assert.equal(afterReduced.blur, 'none', '勾選降低特效後應關閉導覽列模糊');
 
   await page.keyboard.press('Escape');
   const focusedIsToggle = await page.evaluate(() => document.activeElement?.classList.contains('appearance-toggle'));
   assert.equal(focusedIsToggle, true, '按 Escape 關閉設定面板後焦點應回到按鈕');
 
-  /* 系統 prefers-reduced-motion: reduce 顯示提示並停用模糊 */
-  await page.locator('.appearance-toggle').click();
-  await page.locator('[data-appearance="reducedEffects"]').uncheck();
+  /* 系統 prefers-reduced-motion: reduce 自動停用模糊 */
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  await page.waitForFunction(() => document.querySelector('[data-system-effects]')?.hidden === false);
-  const sysState = await page.evaluate(() => ({
-    noteHidden: document.querySelector('[data-system-effects]').hidden,
-    blur: getComputedStyle(document.querySelector('.topbar')).backdropFilter,
-  }));
-  assert.equal(sysState.noteHidden, false, '系統減少動態時應顯示說明');
-  assert.equal(sysState.blur, 'none', '系統減少動態時應關閉導覽列模糊');
+  const blurReduced = await page.evaluate(() => getComputedStyle(document.querySelector('.topbar')).backdropFilter);
+  assert.equal(blurReduced, 'none', '系統減少動態時應自動關閉導覽列模糊');
 
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.evaluate(() => localStorage.removeItem('lang-learn.prefs.v1'));

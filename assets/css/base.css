@@ -312,7 +312,7 @@ footer.wrap {
   background: var(--pastel-butter);
 }
 
-/* ── 設定下拉面板（出題頻率與降低特效） ── */
+/* ── 設定下拉面板（介面風格與出題頻率） ── */
 .appearance {
   position: relative;
 }
@@ -387,33 +387,6 @@ footer.wrap {
   color: var(--ink);
   margin-bottom: 8px;
   padding: 0;
-}
-
-.appearance-effects {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-height: 44px;
-  padding: 8px 12px;
-  background: var(--surface-2);
-  border: var(--border-w) solid var(--border-strong);
-  border-radius: var(--radius-sm);
-  font-size: 14px;
-  font-weight: 700;
-  cursor: pointer;
-}
-
-.appearance-effects input {
-  width: 18px;
-  height: 18px;
-  accent-color: var(--accent);
-}
-
-.appearance-note {
-  margin: 8px 0 0;
-  font-size: 12.5px;
-  color: var(--dim);
-  line-height: 1.55;
 }
 
 .appearance-status {
@@ -1688,20 +1661,7 @@ html.has-keyboard .cz-word .key {
   display: inline-flex;
 }
 
-/* ── 降低特效與系統減少動態 ── */
-:root[data-reduced-effects='true'] *,
-:root[data-reduced-effects='true'] *::before,
-:root[data-reduced-effects='true'] *::after {
-  animation: none !important;
-  transition: none !important;
-  backdrop-filter: none !important;
-  -webkit-backdrop-filter: none !important;
-}
-
-:root[data-reduced-effects='true'] .topbar {
-  background: var(--bg);
-}
-
+/* ── 系統減少動態（無障礙） ── */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation: none !important;

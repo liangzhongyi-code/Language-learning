@@ -27,16 +27,16 @@ function boot(raw, throws = false) {
   return document.documentElement.dataset;
 }
 
-test('啟動腳本套用合法雙風格包與 reducedEffects，預設為極簡墨夜並將已移除／未知值安全回落', () => {
-  assert.deepEqual(boot(JSON.stringify({ reducedEffects: true })), { skin: 'obsidian', reducedEffects: 'true' });
-  assert.deepEqual(boot(JSON.stringify({ skin: 'obsidian', reducedEffects: false })), { skin: 'obsidian', reducedEffects: 'false' });
-  assert.deepEqual(boot(JSON.stringify({ skin: 'classroom', reducedEffects: false })), { skin: 'classroom', reducedEffects: 'false' });
+test('啟動腳本套用合法雙風格包，預設為極簡墨夜並將已移除／未知值安全回落', () => {
+  assert.deepEqual(boot(JSON.stringify({ reducedEffects: true })), { skin: 'obsidian' });
+  assert.deepEqual(boot(JSON.stringify({ skin: 'obsidian' })), { skin: 'obsidian' });
+  assert.deepEqual(boot(JSON.stringify({ skin: 'classroom' })), { skin: 'classroom' });
   for (const removed of ['midnight', 'chalkboard', 'twilight', 'unknown-skin']) {
-    assert.deepEqual(boot(JSON.stringify({ skin: removed, theme: 'dark', palette: 'mint', style: 'notebook', reducedEffects: false })), { skin: 'obsidian', reducedEffects: 'false' });
+    assert.deepEqual(boot(JSON.stringify({ skin: removed, theme: 'dark', palette: 'mint', style: 'notebook' })), { skin: 'obsidian' });
   }
-  assert.deepEqual(boot('{broken'), { skin: 'obsidian', reducedEffects: 'false' });
-  assert.deepEqual(boot(null), { skin: 'obsidian', reducedEffects: 'false' });
-  assert.deepEqual(boot(null, true), { skin: 'obsidian', reducedEffects: 'false' });
+  assert.deepEqual(boot('{broken'), { skin: 'obsidian' });
+  assert.deepEqual(boot(null), { skin: 'obsidian' });
+  assert.deepEqual(boot(null, true), { skin: 'obsidian' });
 });
 
 test('核心外觀正規化僅保留極簡墨夜與日系教室，並維持歷史備份白名單向下相容', () => {

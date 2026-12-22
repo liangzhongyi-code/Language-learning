@@ -14,19 +14,15 @@ function harness(initial = {}, fail = false, navEntry = null, { mode = 'off', an
   const values = new Map([[key, JSON.stringify(initial)]]);
   const listeners = new Map();
   const docListeners = new Map();
-  const controls = [
-    ...SKINS.map((s) => ({ type: 'radio', value: s.value, checked: false, dataset: { appearance: 'skin' } })),
-    { type: 'checkbox', checked: false, dataset: { appearance: 'reducedEffects' } },
-  ];
+  const controls = SKINS.map((s) => ({ type: 'radio', value: s.value, checked: false, dataset: { appearance: 'skin' } }));
   const status = { textContent: '' };
-  const systemNote = { hidden: true };
   const panelListeners = new Map();
   const content = { top: 181, getBoundingClientRect() { return { top: this.top }; }, style: { setProperty(name, value) { this[name] = value; } } };
   const panel = {
     open: false,
     prepend() {},
     querySelectorAll: (selector) => selector === '[data-appearance]' ? controls : [],
-    querySelector: (selector) => selector === '.appearance-panel' ? content : selector === '[data-appearance-status]' ? status : selector === '[data-system-effects]' ? systemNote : { addEventListener() {}, focus() {} },
+    querySelector: (selector) => selector === '.appearance-panel' ? content : selector === '[data-appearance-status]' ? status : { addEventListener() {}, focus() {} },
     addEventListener(type, callback) { panelListeners.set(type, callback); },
   };
   const body = { dataset: { lang: 'ja', page: 'home' }, html: '', insertAdjacentHTML(position, html) { this.html += html; } };
@@ -38,7 +34,6 @@ function harness(initial = {}, fail = false, navEntry = null, { mode = 'off', an
     querySelectorAll: (selector) => selector === 'a[href]' ? anchors : [],
     addEventListener(type, callback) { docListeners.set(type, [...(docListeners.get(type) || []), callback]); },
   };
-  const media = { matches: true, addEventListener(type, callback) { this.change = callback; } };
   const window = {
     innerHeight: 568,
     location: { origin: 'https://local.example.test' },
@@ -46,7 +41,6 @@ function harness(initial = {}, fail = false, navEntry = null, { mode = 'off', an
       getItem: (name) => values.get(name) ?? null,
       setItem(name, value) { if (blocked) throw new Error('quota'); values.set(name, value); },
     },
-    matchMedia: () => media,
     addEventListener(type, callback) { listeners.set(type, [...(listeners.get(type) || []), callback]); },
     dispatchEvent(event) { for (const fn of listeners.get(event.type) || []) fn(event); },
   };
@@ -59,7 +53,7 @@ function harness(initial = {}, fail = false, navEntry = null, { mode = 'off', an
     { importModuleDynamically: async () => ({ mountCloudView() {} }) });
   if (navEntry) api[navEntry]();
   else api.bindAppearance();
-  return { ...api, banners, docListeners, values, key, window, document, controls, status, systemNote, media, panel, content, change: (input) => panelListeners.get('change')({ target: input }), toggle: () => panelListeners.get('toggle')(), allowStorage() { blocked = false; } };
+  return { ...api, banners, docListeners, values, key, window, document, controls, status, panel, content, change: (input) => panelListeners.get('change')({ target: input }), toggle: () => panelListeners.get('toggle')(), allowStorage() { blocked = false; } };
 }
 
 test('根頁與語言內頁提供單排導覽列與設定面板，含雙風格包切換且不輸出舊版拆分選項', () => {
@@ -73,18 +67,14 @@ test('根頁與語言內頁提供單排導覽列與設定面板，含雙風格�
     assert.match(h.document.body.html, /data-skin-opt="obsidian"/);
     assert.match(h.document.body.html, /data-skin-opt="classroom"/);
     assert.doesNotMatch(h.document.body.html, /data-skin-opt="(midnight|chalkboard|twilight)"/);
-    assert.match(h.document.body.html, /data-appearance="reducedEffects"/);
+    assert.doesNotMatch(h.document.body.html, /data-appearance="reducedEffects"/);
+    assert.doesNotMatch(h.document.body.html, /data-system-effects/);
     assert.equal(h.document.documentElement.dataset.skin, 'obsidian');
-    assert.equal(h.document.documentElement.dataset.reducedEffects, 'false');
+    assert.equal(h.document.documentElement.dataset.reducedEffects, undefined);
     const classroom = h.controls.find((c) => c.dataset.appearance === 'skin' && c.value === 'classroom');
     h.change(classroom);
     assert.equal(h.document.documentElement.dataset.skin, 'classroom');
     assert.equal(JSON.parse(h.values.get(h.key)).skin, 'classroom');
-    const reduced = h.controls.find((c) => c.dataset.appearance === 'reducedEffects');
-    reduced.checked = true;
-    h.change(reduced);
-    assert.equal(h.document.documentElement.dataset.reducedEffects, 'true');
-    assert.equal(JSON.parse(h.values.get(h.key)).reducedEffects, true);
   }
   const jaNav = harness({}, false, 'renderNav');
   assert.match(jaNav.document.body.html, /class="nav-more"/);
@@ -101,50 +91,37 @@ test('H06 兩種導覽列都在導覽列後接上搬家提示，站內連結用�
 
 test('設定變更寫入同一份 prefs，且保留漢字與學習設定', () => {
   const h = harness({ kanjiMode: 'kana', grammarLines: false });
-  h.setAppearance('reducedEffects', true);
+  h.setAppearance('skin', 'classroom');
   const prefs = JSON.parse(h.values.get(h.key));
   assert.equal(prefs.kanjiMode, 'kana');
   assert.equal(prefs.grammarLines, false);
-  assert.equal(prefs.reducedEffects, true);
-  assert.equal(h.document.documentElement.dataset.reducedEffects, 'true');
+  assert.equal(prefs.skin, 'classroom');
+  assert.equal(h.document.documentElement.dataset.skin, 'classroom');
   assert.match(h.status.textContent, /已套用並儲存/);
 });
 
 test('儲存被拒絕後切換設定仍保留本頁狀態並明確提醒', () => {
   const h = harness({}, true);
-  h.setAppearance('reducedEffects', true);
-  assert.equal(h.document.documentElement.dataset.reducedEffects, 'true');
+  h.setAppearance('skin', 'classroom');
+  assert.equal(h.document.documentElement.dataset.skin, 'classroom');
   assert.match(h.status.textContent, /無法保存/);
   h.allowStorage();
-  h.setAppearance('reducedEffects', false);
+  h.setAppearance('skin', 'obsidian');
   const saved = JSON.parse(h.values.get(h.key));
-  assert.equal(saved.reducedEffects, false);
+  assert.equal(saved.skin, 'obsidian');
   assert.match(h.status.textContent, /已套用並儲存/);
 });
 
 test('備份匯入與其他分頁變更會同步根節點和已展開面板', () => {
-  const h = harness({ skin: 'obsidian', reducedEffects: false });
-  h.values.set(h.key, JSON.stringify({ skin: 'classroom', reducedEffects: true }));
+  const h = harness({ skin: 'obsidian' });
+  h.values.set(h.key, JSON.stringify({ skin: 'classroom' }));
   h.window.dispatchEvent(new Event('lang-learn:prefs-imported'));
   assert.equal(h.document.documentElement.dataset.skin, 'classroom');
-  assert.equal(h.document.documentElement.dataset.reducedEffects, 'true');
   assert.equal(h.controls.find((c) => c.value === 'classroom').checked, true);
-  assert.equal(h.controls.find((c) => c.type === 'checkbox').checked, true);
-  h.values.set(h.key, JSON.stringify({ skin: 'obsidian', reducedEffects: false }));
+  h.values.set(h.key, JSON.stringify({ skin: 'obsidian' }));
   h.window.dispatchEvent({ type: 'storage', key: h.key });
   assert.equal(h.document.documentElement.dataset.skin, 'obsidian');
-  assert.equal(h.document.documentElement.dataset.reducedEffects, 'false');
   assert.equal(h.controls.find((c) => c.value === 'obsidian').checked, true);
-  assert.equal(h.controls.find((c) => c.type === 'checkbox').checked, false);
-});
-
-test('系統減少動態提示隨系統變更，且不冒充使用者已勾選', () => {
-  const h = harness();
-  assert.equal(h.systemNote.hidden, false);
-  assert.equal(h.controls.find((c) => c.type === 'checkbox').checked, false);
-  h.media.matches = false;
-  h.media.change();
-  assert.equal(h.systemNote.hidden, true);
 });
 
 test('設定面板依實際導覽高度與視窗大小保留底部空間', () => {

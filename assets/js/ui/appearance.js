@@ -6,23 +6,16 @@ export const APPEARANCE_EVENT = 'lang-learn:appearance-changed';
 let state = normalizeAppearance(loadPrefs());
 let freqState = normalizeQuizFrequency(loadPrefs());
 let panel;
-const motionPreference = window.matchMedia?.('(prefers-reduced-motion: reduce)');
-
-function syncSystemEffects() {
-  const note = panel?.querySelector('[data-system-effects]');
-  if (note) note.hidden = !motionPreference?.matches;
-}
 
 /**
- * 同步介面風格、降特效與自由測驗出題頻率到 DOM，不重建控制項以保留鍵盤焦點。
+ * 同步介面風格與自由測驗出題頻率到 DOM，不重建控制項以保留鍵盤焦點。
  */
 function apply() {
   const root = document.documentElement;
   root.dataset.skin = state.skin;
-  root.dataset.reducedEffects = String(state.reducedEffects);
   panel?.querySelectorAll('[data-appearance]').forEach((input) => {
     const key = input.dataset.appearance;
-    input.checked = input.type === 'checkbox' ? state[key] : state[key] === input.value;
+    input.checked = state[key] === input.value;
   });
   panel?.querySelectorAll?.('[data-freq-preset]')?.forEach((input) => {
     input.checked = freqState.quizFreqPreset === input.value;
@@ -39,7 +32,6 @@ function apply() {
   if (freqNote) {
     freqNote.textContent = `${freqState.quizFreqPreset === 'custom' ? '自訂倍率：' : ''}${frequencySummary(freqState)}`;
   }
-  syncSystemEffects();
   window.dispatchEvent(new Event(APPEARANCE_EVENT));
 }
 
@@ -82,8 +74,6 @@ function reload() {
 apply();
 window.addEventListener(PREFS_IMPORTED_EVENT, reload);
 window.addEventListener(PREFS_CHANGED_EVENT, reload);
-if (motionPreference?.addEventListener) motionPreference.addEventListener('change', syncSystemEffects);
-else motionPreference?.addListener?.(syncSystemEffects);
 window.addEventListener('storage', (event) => {
   if (event.key === PREFS_KEY || event.key === null) reload();
 });
@@ -92,7 +82,7 @@ export function appearanceHtml() {
   return `<details class="appearance" data-appearance-panel>
     <summary class="appearance-toggle">設定</summary>
     <section class="appearance-panel" aria-label="學習設定">
-      <div class="appearance-head"><div><h2>學習設定</h2><p>調整介面風格、自由測驗出題頻率與介面動態，所有頁面即時套用。</p></div>
+      <div class="appearance-head"><div><h2>學習設定</h2><p>調整介面風格與自由測驗出題頻率，所有頁面即時套用。</p></div>
         <button type="button" class="appearance-close" data-appearance-close aria-label="關閉設定">×</button></div>
       <fieldset class="skin-fieldset"><legend>介面風格</legend>
         <div class="skin-grid">
@@ -114,11 +104,6 @@ export function appearanceHtml() {
           <label class="freq-range-row"><span>易錯題加權</span><input type="range" min="1" max="5" step="0.5" data-freq-range="weak"><output data-freq-value="weak"></output></label>
           <label class="freq-range-row"><span>已答對題降權</span><input type="range" min="0.1" max="1" step="0.1" data-freq-range="mastered"><output data-freq-value="mastered"></output></label>
         </details>
-      </fieldset>
-      <fieldset><legend>介面動態</legend>
-        <label class="appearance-effects"><input type="checkbox" data-appearance="reducedEffects">降低特效</label>
-        <p class="appearance-note">勾選後關閉過渡動畫與導覽列模糊效果。</p>
-        <p class="appearance-note" data-system-effects hidden>系統目前已啟用「減少動態」，頁面已自動停用動畫與模糊效果。</p>
       </fieldset>
       <p class="appearance-status" data-appearance-status role="status" aria-live="polite">選擇會自動保存，也會跟著備份匯出。</p>
     </section>
@@ -147,7 +132,7 @@ export function bindAppearance() {
   panel.addEventListener('change', (event) => {
     const input = event.target;
     if (input.dataset?.appearance) {
-      setAppearance(input.dataset.appearance, input.type === 'checkbox' ? input.checked : input.value);
+      setAppearance(input.dataset.appearance, input.value);
     } else if (input.dataset?.freqPreset !== undefined) {
       setQuizFrequency({ quizFreqPreset: input.value });
     } else if (input.dataset?.freqRange === 'weak') {

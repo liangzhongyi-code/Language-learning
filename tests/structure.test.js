@@ -364,7 +364,7 @@ test('雙風格包的控制項邊界都達到 3:1 且實際套用 --border-stron
   assert.match(allCss, /\.lang-switch,\s*\.help-link,\s*\.appearance-toggle,\s*\.appearance-close \{[\s\S]*?border:[^;]*var\(--border-strong\)/);
 });
 
-test('共用導覽列統一由設定面板提供介面風格、出題頻率與降特效控制，且維持單排收斂', () => {
+test('共用導覽列統一由設定面板提供介面風格與出題頻率控制，且維持單排收斂', () => {
   const nav = readFileSync(join(ROOT, 'assets/js/ui/nav.js'), 'utf8');
   const appearance = readFileSync(join(ROOT, 'assets/js/ui/appearance.js'), 'utf8');
   const prefs = readFileSync(join(ROOT, 'assets/js/ui/prefs.js'), 'utf8');
@@ -375,7 +375,7 @@ test('共用導覽列統一由設定面板提供介面風格、出題頻率與�
   assert.equal((nav.match(/bindAppearance\(\);/g) || []).length, 2, '兩種導覽都必須直接綁定設定面板');
   assert.match(nav, /class="nav-more"/, '語言導覽列須將次要分頁收斂於更多下拉選單');
   assert.match(appearance, /data-appearance="skin"/);
-  assert.match(appearance, /data-appearance="reducedEffects"/);
+  assert.doesNotMatch(appearance, /data-appearance="reducedEffects"/);
   assert.match(appearance, /data-freq-preset/);
   assert.match(appearance, /addEventListener\(PREFS_IMPORTED_EVENT, reload\)/);
   assert.equal((nav.match(/\$\{appearanceHtml\(\)\}/g) || []).length, 2);
@@ -393,7 +393,7 @@ test('共用導覽列統一由設定面板提供介面風格、出題頻率與�
     const html = readFileSync(file, 'utf8');
     const bootAt = html.indexOf('theme-boot.js');
     const cssAt = html.indexOf('tokens.css');
-    assert.ok(bootAt >= 0 && bootAt < cssAt, `${rel(file)} 必須在 CSS 前同步降特效偏好`);
+    assert.ok(bootAt >= 0 && bootAt < cssAt, `${rel(file)} 必須在 CSS 前同步介面風格偏好`);
   }
 });
 
