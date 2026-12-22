@@ -279,7 +279,7 @@ test('對比度計算本身正確（自我驗證）', () => {
 });
 
 /**
- * 展開全部 5 套風格包（日文預設 + 英文教室）的最終色票對照表
+ * 展開全部合法風格包（日文預設 + 英文教室）的最終色票對照表
  */
 function allSkinThemes() {
   const obsidianBase = themeColors(':root {');
@@ -299,7 +299,7 @@ function allSkinThemes() {
   return themes;
 }
 
-test('五套完整風格包（日文／英文）的內文色與粉彩卡對比都在所有表面上達到 WCAG AA 的 4.5:1', () => {
+test('雙風格包（極簡墨夜／日系教室 × 日英文）的內文色與粉彩卡對比都在所有表面上達到 WCAG AA 的 4.5:1', () => {
   const surfaces = ['--bg', '--surface', '--surface-2', '--surface-3'];
   const pastels = ['--pastel-mint', '--pastel-sky', '--pastel-butter', '--pastel-peach', '--pastel-lavender', '--pastel-rose'];
   const foregrounds = ['--text', '--dim', '--mute', '--accent', '--ok', '--bad', '--warn'];
@@ -325,7 +325,7 @@ test('五套完整風格包（日文／英文）的內文色與粉彩卡對比�
   assert.deepEqual(failures, [], `\n${failures.join('\n')}`);
 });
 
-test('五套風格包的語法角色色都達到 4.5:1', () => {
+test('雙風格包的語法角色色都達到 4.5:1', () => {
   const expected = [
     '--r-subject', '--r-verb', '--r-object', '--r-time', '--r-place',
     '--r-adjective', '--r-negation', '--r-particle', '--r-other',
@@ -344,7 +344,7 @@ test('五套風格包的語法角色色都達到 4.5:1', () => {
   assert.deepEqual(failures, [], `\n${failures.join('\n')}`);
 });
 
-test('五套風格包的控制項邊界都達到 3:1 且實際套用 --border-strong', () => {
+test('雙風格包的控制項邊界都達到 3:1 且實際套用 --border-strong', () => {
   const failures = [];
   for (const [mode, c] of allSkinThemes()) {
     for (const bg of ['--bg', '--surface', '--surface-2']) {

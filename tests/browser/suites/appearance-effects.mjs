@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 
 /**
- * 五套完整風格包（預設極簡墨夜 obsidian）、單排導覽列與降特效無障礙回歸驗證：
+ * 雙風格包（預設極簡墨夜 obsidian ＋ 原版日系教室 classroom）、單排導覽列與降特效無障礙回歸驗證：
  * - 大廳、日文首頁、英文首頁、日文測驗頁在 320/375/1280px 零水平溢出。
- * - 預設極簡墨夜（炭黑畫布＋高對比卡片）與四套其餘風格包切換、跨頁記憶正常生效。
+ * - 預設極簡墨夜（炭黑畫布＋高對比卡片）與原版日系教室切換、跨頁記憶正常生效。
  * - 切換至日系教室後，日文薄荷綠與英文天藍畫布正常區分。
  * - 單排導覽列「更多 ▾」下拉選單與設定面板（風格包、出題頻率、降特效、Escape 焦點回歸）正常互動。
  * - 手動「降低特效」與系統 prefers-reduced-motion: reduce 皆能關閉導覽列模糊。
@@ -44,27 +44,22 @@ export async function run({ page, origin }) {
   const enAccent = await page.evaluate(() => getComputedStyle(document.body).getPropertyValue('--accent').trim());
   assert.notEqual(enAccent, jaDefault.accent, '英文與日文教室應保留不同強調色區隔');
 
-  /* 設定面板：切換全部五套風格包並驗證跨頁保存 */
+  /* 設定面板：僅顯示兩套風格包並驗證切換與跨頁保存 */
   await page.goto(origin + '/ja/index.html');
   await page.waitForSelector('.appearance-toggle');
   await page.locator('.appearance-toggle').click();
   await page.waitForSelector('.appearance-panel');
 
-  const expectedBgs = [
-    ['midnight', 'rgb(12, 19, 34)'],
-    ['chalkboard', 'rgb(15, 26, 21)'],
-    ['twilight', 'rgb(19, 16, 29)'],
-    ['classroom', 'rgb(244, 250, 245)'],
-  ];
-  for (const [skin, expectedBg] of expectedBgs) {
-    await page.locator(`label[data-skin-opt="${skin}"]`).click();
-    const state = await page.evaluate(() => ({
-      skin: document.documentElement.dataset.skin,
-      bg: getComputedStyle(document.body).backgroundColor,
-    }));
-    assert.equal(state.skin, skin, `點擊後應切換為 ${skin}`);
-    assert.equal(state.bg, expectedBg, `${skin} 畫布底色應正確套用`);
-  }
+  const skinCount = await page.locator('.skin-card').count();
+  assert.equal(skinCount, 2, '設定面板應僅保留極簡墨夜與日系教室兩套風格');
+
+  await page.locator('label[data-skin-opt="classroom"]').click();
+  const classroomState = await page.evaluate(() => ({
+    skin: document.documentElement.dataset.skin,
+    bg: getComputedStyle(document.body).backgroundColor,
+  }));
+  assert.equal(classroomState.skin, 'classroom', '點擊後應切換為日系教室');
+  assert.equal(classroomState.bg, 'rgb(244, 250, 245)', '日系教室日文頁底色應為薄荷紙色');
 
   /* 跨頁到英文教室：日系教室應維持並套用天藍紙色 */
   await page.goto(origin + '/en/index.html');

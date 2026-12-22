@@ -424,7 +424,7 @@ footer.wrap {
   color: var(--dim);
 }
 
-/* 介面風格 5 選 1 預覽卡片 */
+/* 介面風格 2 選 1 預覽卡片 */
 .skin-fieldset {
   margin-top: 2px;
 }
@@ -503,26 +503,7 @@ footer.wrap {
   --sw-accent: var(--swatch-obsidian-accent);
 }
 
-.skin-card[data-skin-opt='midnight'] {
-  --sw-bg: var(--swatch-midnight-bg);
-  --sw-card: var(--swatch-midnight-card);
-  --sw-accent: var(--swatch-midnight-accent);
-}
-
-.skin-card[data-skin-opt='chalkboard'] {
-  --sw-bg: var(--swatch-chalkboard-bg);
-  --sw-card: var(--swatch-chalkboard-card);
-  --sw-accent: var(--swatch-chalkboard-accent);
-}
-
-.skin-card[data-skin-opt='twilight'] {
-  --sw-bg: var(--swatch-twilight-bg);
-  --sw-card: var(--swatch-twilight-card);
-  --sw-accent: var(--swatch-twilight-accent);
-}
-
 .skin-card[data-skin-opt='classroom'] {
-  grid-column: 1 / -1;
   --sw-bg: var(--swatch-classroom-bg);
   --sw-card: var(--swatch-classroom-card);
   --sw-accent: var(--swatch-classroom-accent);
@@ -841,8 +822,7 @@ footer.wrap {
   flex-shrink: 0;
 }
 
-:root[data-skin='classroom'] .sec-head h2::before,
-:root[data-skin='chalkboard'] .sec-head h2::before {
+:root[data-skin='classroom'] .sec-head h2::before {
   content: '✿';
   width: auto;
   height: auto;

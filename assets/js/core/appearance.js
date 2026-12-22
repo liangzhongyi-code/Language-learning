@@ -4,10 +4,7 @@
 export const DEFAULT_SKIN = 'obsidian';
 export const SKINS = [
   { value: 'obsidian', label: '極簡墨夜', note: '炭黑專注' },
-  { value: 'midnight', label: '深夜書房', note: '深藍石板' },
-  { value: 'chalkboard', label: '夜間黑板', note: '墨綠粉筆' },
-  { value: 'twilight', label: '暮紫夜讀', note: '深紫溫潤' },
-  { value: 'classroom', label: '日系教室', note: '淺色文具' },
+  { value: 'classroom', label: '日系教室', note: '原版淺色' },
 ];
 export const PALETTES = [
   { value: 'classic', label: '經典靛藍', note: '沉靜深藍' },

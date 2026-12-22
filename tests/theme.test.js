@@ -27,39 +27,40 @@ function boot(raw, throws = false) {
   return document.documentElement.dataset;
 }
 
-test('啟動腳本套用合法風格包與 reducedEffects，預設為極簡墨夜並安全忽略未知與舊版欄位', () => {
+test('啟動腳本套用合法雙風格包與 reducedEffects，預設為極簡墨夜並將已移除／未知值安全回落', () => {
   assert.deepEqual(boot(JSON.stringify({ reducedEffects: true })), { skin: 'obsidian', reducedEffects: 'true' });
-  assert.deepEqual(boot(JSON.stringify({ skin: 'midnight', reducedEffects: false })), { skin: 'midnight', reducedEffects: 'false' });
-  assert.deepEqual(boot(JSON.stringify({ skin: 'chalkboard', reducedEffects: false })), { skin: 'chalkboard', reducedEffects: 'false' });
-  assert.deepEqual(boot(JSON.stringify({ skin: 'twilight', reducedEffects: false })), { skin: 'twilight', reducedEffects: 'false' });
+  assert.deepEqual(boot(JSON.stringify({ skin: 'obsidian', reducedEffects: false })), { skin: 'obsidian', reducedEffects: 'false' });
   assert.deepEqual(boot(JSON.stringify({ skin: 'classroom', reducedEffects: false })), { skin: 'classroom', reducedEffects: 'false' });
-  assert.deepEqual(boot(JSON.stringify({ skin: 'unknown-skin', theme: 'dark', palette: 'mint', style: 'notebook', reducedEffects: false })), { skin: 'obsidian', reducedEffects: 'false' });
+  for (const removed of ['midnight', 'chalkboard', 'twilight', 'unknown-skin']) {
+    assert.deepEqual(boot(JSON.stringify({ skin: removed, theme: 'dark', palette: 'mint', style: 'notebook', reducedEffects: false })), { skin: 'obsidian', reducedEffects: 'false' });
+  }
   assert.deepEqual(boot('{broken'), { skin: 'obsidian', reducedEffects: 'false' });
   assert.deepEqual(boot(null), { skin: 'obsidian', reducedEffects: 'false' });
   assert.deepEqual(boot(null, true), { skin: 'obsidian', reducedEffects: 'false' });
 });
 
-test('核心外觀正規化涵蓋五套風格包並維持歷史備份白名單向下相容', () => {
+test('核心外觀正規化僅保留極簡墨夜與日系教室，並維持歷史備份白名單向下相容', () => {
   assert.equal(DEFAULT_SKIN, 'obsidian');
-  assert.deepEqual(SKINS.map((s) => s.value), ['obsidian', 'midnight', 'chalkboard', 'twilight', 'classroom']);
+  assert.deepEqual(SKINS.map((s) => s.value), ['obsidian', 'classroom']);
   assert.equal(PALETTES.length, 4);
   assert.equal(BACKGROUNDS.length, 3);
   assert.equal(STYLES.length, 4);
-  for (const value of [null, [], 9, {}, { skin: 'midnight' }, { skin: 'bad' }, { theme: 'light' }, { palette: 'forest' }, { style: 'classroom' }, { skin: '__proto__', palette: 'constructor', background: '__proto__', style: 'glass', reducedEffects: 'false' }]) {
+  for (const value of [null, [], 9, {}, { skin: 'classroom' }, { skin: 'midnight' }, { skin: 'bad' }, { theme: 'light' }, { palette: 'forest' }, { style: 'classroom' }, { skin: '__proto__', palette: 'constructor', background: '__proto__', style: 'glass', reducedEffects: 'false' }]) {
     const normalized = normalizeAppearance(value);
     assert.ok(SKINS.some((s) => s.value === normalized.skin));
     assert.equal(typeof normalized.reducedEffects, 'boolean');
   }
   assert.deepEqual(normalizeAppearance(null), { skin: 'obsidian', theme: 'light', palette: 'classic', background: 'plain', style: 'modern', reducedEffects: false });
-  assert.equal(normalizeAppearance({ skin: 'twilight' }).skin, 'twilight');
+  assert.equal(normalizeAppearance({ skin: 'classroom' }).skin, 'classroom');
+  assert.equal(normalizeAppearance({ skin: 'twilight' }).skin, 'obsidian');
 });
 
 test('介面風格包與歷史外觀偏好隨備份往返且不吃掉學習偏好', () => {
-  const prefs = { skin: 'chalkboard', theme: 'light', palette: 'mint', background: 'dust', style: 'notebook', reducedEffects: true, kanjiMode: 'kana', grammarLines: false };
+  const prefs = { skin: 'classroom', theme: 'light', palette: 'mint', background: 'dust', style: 'notebook', reducedEffects: true, kanjiMode: 'kana', grammarLines: false };
   const parsed = parseBackup(JSON.stringify(exportPayload({ prefs }, 123)));
   assert.equal(parsed.ok, true);
   assert.deepEqual(parsed.data.prefs, prefs);
 
-  const badSkin = parseBackup(JSON.stringify(exportPayload({ prefs: { skin: 'hacker' } }, 123)));
+  const badSkin = parseBackup(JSON.stringify(exportPayload({ prefs: { skin: 'midnight' } }, 123)));
   assert.equal(badSkin.ok, false);
 });
