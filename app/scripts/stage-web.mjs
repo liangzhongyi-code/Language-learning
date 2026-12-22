@@ -216,7 +216,7 @@ export async function stageWeb({ root, out, manifest }) {
     }
     for (const dir of manifest.directories) {
       safeName(dir);
-      if (!['assets/js', 'assets/css', 'app/prototype'].includes(dir)) fail('拒絕非白名單目錄：' + dir);
+      if (!['assets/js', 'assets/css', 'assets/icons', 'app/prototype'].includes(dir)) fail('拒絕非白名單目錄：' + dir);
       for (const file of await walk(join(absRoot, dir))) await add(relative(absRoot, file).split(sep).join('/'));
     }
     checkReferences(contents);

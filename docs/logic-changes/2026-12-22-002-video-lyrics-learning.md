@@ -84,4 +84,12 @@
 
 ## 後續更正／取代
 
-無。
+- **2026-12-22 二次複查修復（Workers Version `24360240-3380-46c1-bd06-f7aad9e23cb6`）**：
+  1. `video-view.js`：修正 `getUserMedia` 等待期間按停止導致背景幽靈錄音（新增 `speakReady`）；修正 `browser` 模式手動停止／逾時提早清空 `activeRec` 造成辨識結果遺失與文案卡死（新增 `speakStopping`，保留 `activeRec` 至 `onend`）；補上 `cloud` 模式空錄音提示與 `sync` 模式專屬錯誤文案。
+  2. `video-lyrics.js`：`formatTimestamp` 改以整數四捨五入消除百分秒往返 -0.01s 浮點漂移；`parseLyricsInput`、`sanitizeVideoItem` 與 `data-sync-save` 改為保留原始歌詞順序與混合部分對時未標記句；`findActiveCueIndex` 改為逐句掃描所有帶時間句，不再因開頭／中間未標記句失效。
+  3. `reading-lookup.js`：補上常見多字助詞（`だけ`/`ばかり`/`なら` 等）、剩餘全假名檢查與動詞／形容詞活用語尾相容性加分，修正無 `reading` 純漢字查錯多義動詞（`外に出た`→`出る`、`駅に着いた`→`着く`、`事件が起こった`→`起こる`、`話だけ`→`話`）。
+  4. `youtube-player.js`：示範播放器到 `duration` 呼叫 `onTime` 後先檢查 `currentSec >= duration` 再觸發 `pause('ended')`，避免最後一句單句循環雙重 `seekTo` 截斷朗讀。
+  5. `nav.js`：Speculation Rules 的 `immediate` 選擇器由 `.tabs a[href]` 收斂為 `.tabs > a[href]`，避免誤抓「更多 ▾」下拉選單內全部頁面。
+  6. `video-store.js`：`importCustomVideos` 迴圈帶入遞增時間戳避免同毫秒重複 ID。
+  7. APP 打包與預載測試同步：`app/scripts/stage-web.mjs` 白名單補入 `assets/icons`，同步更新 `app/prototype-manifest.json`、`tests/app-assets.test.js` 與 `tests/module-preload.test.js` 至 27 頁。
+  8. 驗證：`node --test tests/video-lyrics.test.js tests/reading-lookup.test.js tests/structure.test.js tests/build-site.test.js tests/module-preload.test.js tests/app-assets.test.js` **74/74 PASS**、`npm run check:preload` PASS、Chromium `video-learning` PASS。

@@ -153,7 +153,7 @@ export function createDemoTimelinePlayer({
       if (currentSec >= duration) {
         currentSec = duration;
         onTime?.(currentSec);
-        if (playing) pause('ended');
+        if (playing && currentSec >= duration) pause('ended');
         return;
       }
       const idx = findIndexAt(currentSec);

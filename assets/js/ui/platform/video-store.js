@@ -94,13 +94,15 @@ export function saveCustomVideo(rawItem, { lang = 'ja', now = Date.now() } = {})
 /**
  * 批次匯入多筆自訂影片（同 id 覆寫、新 id 加入，直到達到上限）。
  */
-export function importCustomVideos(videos, { lang = 'ja' } = {}) {
+export function importCustomVideos(videos, { lang = 'ja', now = Date.now() } = {}) {
   const all = loadAllCustomVideos();
   let added = 0;
   let updated = 0;
   let skipped = 0;
+  let seq = 0;
   for (const raw of videos || []) {
-    const clean = sanitizeVideoItem({ ...raw, lang: raw.lang || lang, source: 'custom' }, { defaultLang: lang, allowNoYoutube: false });
+    const clean = sanitizeVideoItem({ ...raw, lang: raw.lang || lang, source: 'custom' }, { now: now + seq, defaultLang: lang, allowNoYoutube: false });
+    seq += 1;
     if (!clean) {
       skipped += 1;
       continue;

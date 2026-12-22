@@ -97,7 +97,7 @@ function installSpeculationRules() {
       {
         where: {
           and: [
-            { selector_matches: '.tabs a[href], .line-card[href]' },
+            { selector_matches: '.tabs > a[href], .line-card[href]' },
             { not: { selector_matches: '[aria-current="page"]' } },
             { not: { href_matches: '/api/*' } },
             { not: { href_matches: '/admin*' } },

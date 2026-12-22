@@ -192,6 +192,8 @@ export function initVideoPage({
   /* ── 單句口說跟讀狀態（含序號、AbortController 與回放管理） ── */
   let speakOpen = false;
   let speakListening = false;
+  let speakReady = false;
+  let speakStopping = false;
   let speakTranscribing = false;
   let speakEngine = hasBrowserSpeech ? 'browser' : 'cloud';
   let speakLive = '';
@@ -259,6 +261,8 @@ export function initVideoPage({
     try { if (recorder?.state === 'recording') recorder.stop(); } catch { /* 已停 */ }
     stream?.getTracks().forEach((t) => t.stop());
     speakListening = false;
+    speakReady = false;
+    speakStopping = false;
     speakTranscribing = false;
   }
 
@@ -608,7 +612,9 @@ export function initVideoPage({
         onStateChange,
         onError: (code) => {
           if (seq !== playerMountSeq) return;
-          playerNotice = `YouTube 播放器暫時無法載入（${code}）；你仍可點選右側歌詞朗讀、查詞或跟讀。`;
+          playerNotice = view === 'sync'
+            ? `YouTube 播放器暫時無法載入（${code}），暫時無法在節拍對時器中播放影片。`
+            : `YouTube 播放器暫時無法載入（${code}）；你仍可點選右側歌詞朗讀、查詞或跟讀。`;
           const noteEl = mount.querySelector('[data-vid-player-notice]');
           if (noteEl) {
             noteEl.textContent = playerNotice;
@@ -719,6 +725,8 @@ export function initVideoPage({
 
     const sessionSeq = speakSessionSeq;
     speakListening = true;
+    speakReady = false;
+    speakStopping = false;
     speakStatus = engine === 'browser' ? '請唸出上面這一句歌詞…' : '錄音中，唸完後點「停止說話」送出辨識…';
     updateActivePanel();
 
@@ -740,7 +748,17 @@ export function initVideoPage({
           stream.getTracks().forEach((t) => t.stop());
           if (activeStream === stream) activeStream = null;
           if (activeRecorder === recorder) activeRecorder = null;
-          if (sessionSeq !== speakSessionSeq || !chunks.length) return;
+          if (sessionSeq !== speakSessionSeq) return;
+          if (!chunks.length) {
+            if (engine === 'cloud') {
+              speakListening = false;
+              speakReady = false;
+              speakStopping = false;
+              speakStatus = '沒有錄到聲音，靠近麥克風再試一次。';
+              updateActivePanel();
+            }
+            return;
+          }
           const blob = new Blob(chunks, { type: chunks[0].type || mimeType || 'audio/webm' });
           if (speakAudioUrl) URL.revokeObjectURL(speakAudioUrl);
           speakAudioUrl = URL.createObjectURL(blob);
@@ -748,12 +766,14 @@ export function initVideoPage({
           else updateActivePanel();
         });
         recorder.start();
+        speakReady = true;
       } catch {
         stream?.getTracks().forEach((t) => t.stop());
         if (activeStream === stream) activeStream = null;
         if (sessionSeq !== speakSessionSeq) return;
         if (engine === 'cloud') {
           speakListening = false;
+          speakReady = false;
           speakStatus = '無法取得麥克風權限，請在瀏覽器網站設定允許麥克風。';
           updateActivePanel();
           return;
@@ -790,7 +810,15 @@ export function initVideoPage({
         }
         if (finals.length) {
           gotFinal = true;
-          stopCueSpeaking({ keepSession: true });
+          speakListening = false;
+          speakReady = false;
+          speakStopping = false;
+          activeRec = null;
+          if (activeSpeakTimer) {
+            window.clearTimeout(activeSpeakTimer);
+            activeSpeakTimer = null;
+          }
+          try { if (activeRecorder?.state === 'recording') activeRecorder.stop(); } catch { /* 已停 */ }
           speakResult = evaluateSpeakingAttempt({
             lang,
             heard: finals,
@@ -814,8 +842,17 @@ export function initVideoPage({
 
       rec.onend = () => {
         if (rec !== activeRec || sessionSeq !== speakSessionSeq) return;
-        if (!gotFinal && speakListening) {
-          stopCueSpeaking({ keepSession: true });
+        const wasActive = speakListening || speakStopping;
+        speakListening = false;
+        speakReady = false;
+        speakStopping = false;
+        activeRec = null;
+        if (activeSpeakTimer) {
+          window.clearTimeout(activeSpeakTimer);
+          activeSpeakTimer = null;
+        }
+        try { if (activeRecorder?.state === 'recording') activeRecorder.stop(); } catch { /* 已停 */ }
+        if (!gotFinal && wasActive) {
           if (speakLive) {
             speakResult = evaluateSpeakingAttempt({
               lang,
@@ -833,6 +870,7 @@ export function initVideoPage({
 
       try {
         rec.start();
+        speakReady = true;
       } catch {
         abortSpeakingSession();
         speakStatus = '瀏覽器語音辨識啟動失敗。';
@@ -847,22 +885,29 @@ export function initVideoPage({
   }
 
   /**
-   * 正常結束錄音（保留目前 speakSessionSeq，讓 MediaRecorder.stop 得以回放或送出雲端辨識）。
+   * 正常結束錄音：
+   * - 若尚未完成 getUserMedia（!speakReady）即按停止，直接中止整次工作階段避免背景幽靈錄音。
+   * - 已啟動時保留 activeRec 與 speakSessionSeq，讓瀏覽器派發最終 onresult／onend 或 MediaRecorder 送出雲端轉寫。
    */
   function stopCueSpeaking({ keepSession = true } = {}) {
     if (!speakListening) return;
+    if (!keepSession || !speakReady) {
+      abortSpeakingSession();
+      speakStatus = '';
+      updateActivePanel();
+      return;
+    }
     speakListening = false;
+    speakReady = false;
+    speakStopping = true;
     if (activeSpeakTimer) {
       window.clearTimeout(activeSpeakTimer);
       activeSpeakTimer = null;
     }
-    if (!keepSession) {
-      abortSpeakingSession();
-      updateActivePanel();
-      return;
+    if (activeRec) {
+      speakStatus = '正在整理語音辨識結果…';
+      try { activeRec.stop(); } catch { /* 已停 */ }
     }
-    try { activeRec?.stop(); } catch { /* 已停 */ }
-    activeRec = null;
     try { if (activeRecorder?.state === 'recording') activeRecorder.stop(); } catch { /* 已停 */ }
     updateActivePanel();
   }
@@ -1702,9 +1747,7 @@ export function initVideoPage({
       return;
     }
     if (target.closest('[data-sync-save]') && currentVideo) {
-      const timed = finalizeTimedCues(syncCues.filter((c) => Number.isFinite(c.startSec)));
-      const untouched = syncCues.filter((c) => !Number.isFinite(c.startSec));
-      const merged = [...timed, ...untouched];
+      const merged = finalizeTimedCues(syncCues, { preserveOrder: true });
       const saved = saveCustomVideo({ ...currentVideo, cues: merged }, { lang });
       if (!saved.ok) {
         syncNotice = saved.error || '儲存時間軸失敗，請稍後再試。';

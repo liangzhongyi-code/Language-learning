@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { sentenceSegments } from '../assets/js/core/reading-lookup.js';
+import { buildWordIndex, lookupWord, sentenceSegments } from '../assets/js/core/reading-lookup.js';
 import {
   MAX_CUES_PER_VIDEO,
   autoKanjiSegments,
@@ -11,6 +11,7 @@ import {
   formatTimestamp,
   parseInlineRuby,
   parseLyricsInput,
+  parseTimestampSec,
   parseVideoBundleJson,
   sanitizeVideoItem,
   serializeCuesForEditor,
@@ -218,4 +219,50 @@ test('回歸測試：重複漢字 ruby.at、LRC 空行結尾與百分鐘時間�
   assert.equal(partial.cues[2].startSec, null);
   assert.equal(findActiveCueIndex(partial.cues, 7.5), 1);
   assert.ok(partial.createdAt.length <= 40);
+});
+
+test('二次複查回歸：6000 個百分秒零漂移、部分對時編輯來回不掉句、退回首句不洗牌、無 reading 多義動詞精準查詞', async () => {
+  /* 1. 0.00～59.99 共 6000 個百分秒 formatTimestamp → parseTimestampSec 零誤差 */
+  let drift = 0;
+  for (let i = 0; i < 6000; i += 1) {
+    const sec = i / 100;
+    const rt = parseTimestampSec(formatTimestamp(sec, { decimals: 2 }));
+    if (Math.abs(rt - sec) > 1e-6) drift += 1;
+  }
+  assert.equal(drift, 0, '百分秒往返不可有任何 -0.01s 漂移');
+
+  /* 2. 部分對時經 serializeCuesForEditor → parseLyricsInput 來回不丟失未標記句 */
+  const mixed = [
+    { id: 'c1', startSec: 2, endSec: 6, text: '第一句', reading: 'だいいっく', ruby: [], zh: '一', note: '' },
+    { id: 'c2', startSec: null, endSec: null, text: '未標記第二句', reading: 'みひょうき', ruby: [], zh: '二', note: '' },
+    { id: 'c3', startSec: 12, endSec: 16, text: '第三句', reading: 'だいさんく', ruby: [], zh: '三', note: '' },
+  ];
+  const reparsed = parseLyricsInput(serializeCuesForEditor(mixed));
+  assert.equal(reparsed.cues.length, 3);
+  assert.deepEqual(reparsed.cues.map((c) => c.text), ['第一句', '未標記第二句', '第三句']);
+  assert.equal(reparsed.cues[1].startSec, null);
+  assert.equal(findActiveCueIndex(reparsed.cues, 13.5), 2);
+
+  /* 3. 對時退回第 1 句（startSec: null）經 sanitizeVideoItem 仍維持原歌詞順序，不被搬到最後 */
+  const keptOrder = sanitizeVideoItem({
+    youtubeId: 'CkvWJNt77mU',
+    title: '退回首句順序測試',
+    cues: [
+      { startSec: null, endSec: null, text: '原本第一句' },
+      { startSec: 5, endSec: 10, text: '原本第二句' },
+      { startSec: 10, endSec: 15, text: '原本第三句' },
+    ],
+  });
+  assert.deepEqual(keptOrder.cues.map((c) => c.text), ['原本第一句', '原本第二句', '原本第三句']);
+  assert.equal(findActiveCueIndex(keptOrder.cues, 11), 2);
+
+  /* 4. 針對真實站內日文單字庫：無 reading 純漢字查詞區分多義動詞與副助詞名詞 */
+  const { loadWords } = await import('../assets/js/data/catalog.js');
+  const words = await loadWords('ja');
+  const idx = buildWordIndex(words);
+  assert.equal(lookupWord(idx, '外に出た', 2, '出', '')?.target, '出る');
+  assert.equal(lookupWord(idx, '駅に着いた', 2, '着', '')?.target, '着く');
+  assert.equal(lookupWord(idx, '事件が起こった', 3, '起', '')?.target, '起こる');
+  assert.equal(lookupWord(idx, '話だけ', 0, '話', '')?.target, '話');
+  assert.equal(lookupWord(idx, '光だけ', 0, '光', '')?.target, '光');
 });

@@ -114,19 +114,25 @@ export function parseTimestampSec(raw) {
 }
 
 /**
- * 將秒數格式化為 mm:ss（或含十分之一秒 mm:ss.d）。
+ * 將秒數格式化為 mm:ss（或含十分之一／百分之一秒），以整數四捨五入避免 IEEE-754 往返截斷漂移。
  */
 export function formatTimestamp(sec, { decimals = 0 } = {}) {
   if (!Number.isFinite(sec) || sec < 0) return '--:--';
   const clamped = Math.max(0, sec);
-  const totalWhole = Math.floor(clamped);
+  const d = Math.max(0, Math.min(2, decimals));
+  if (d === 0) {
+    const totalWhole = Math.floor(clamped + 1e-9);
+    const mins = Math.floor(totalWhole / 60);
+    const secs = totalWhole % 60;
+    return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+  }
+  const factor = 10 ** d;
+  const totalTicks = Math.round(clamped * factor);
+  const totalWhole = Math.floor(totalTicks / factor);
+  const frac = totalTicks % factor;
   const mins = Math.floor(totalWhole / 60);
   const secs = totalWhole % 60;
-  const base = `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
-  if (decimals <= 0) return base;
-  const factor = 10 ** Math.min(2, decimals);
-  const frac = Math.floor((clamped - totalWhole) * factor);
-  return `${base}.${String(frac).padStart(Math.min(2, decimals), '0')}`;
+  return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}.${String(frac).padStart(d, '0')}`;
 }
 
 /**
@@ -206,19 +212,21 @@ function tryParseSrt(source) {
 
 /**
  * 補齊缺少 endSec 的時間軸並賦予穩定序號 id。
- * 同時間組會往後尋找第一個嚴格大於 startSec 的下一句作為結束時間，避免彼此重疊。
+ * 預設維持歌詞原始順序（preserveOrder: true）以免部分對時或退回重標時重排歌詞；
+ * 僅在解析多時間標籤展開的 LRC 時可設 preserveOrder: false 依時間排序。
  */
-export function finalizeTimedCues(rawCues) {
-  const sorted = [...rawCues]
-    .filter((c) => c && c.text)
-    .sort((a, b) => (a.startSec ?? 0) - (b.startSec ?? 0));
-  return sorted.slice(0, MAX_CUES_PER_VIDEO).map((cue, idx) => {
+export function finalizeTimedCues(rawCues, { preserveOrder = true } = {}) {
+  const valid = [...rawCues].filter((c) => c && c.text);
+  const list = preserveOrder
+    ? valid
+    : [...valid].sort((a, b) => (a.startSec ?? Infinity) - (b.startSec ?? Infinity));
+  return list.slice(0, MAX_CUES_PER_VIDEO).map((cue, idx) => {
     const startSec = Number.isFinite(cue.startSec) ? Math.max(0, Math.round(cue.startSec * 1000) / 1000) : null;
     let endSec = Number.isFinite(cue.endSec) && startSec !== null && cue.endSec > startSec
       ? Math.round(cue.endSec * 1000) / 1000
       : null;
     if (startSec !== null && endSec === null) {
-      const next = sorted.slice(idx + 1).find((n) => Number.isFinite(n.startSec) && n.startSec > startSec);
+      const next = list.slice(idx + 1).find((n) => Number.isFinite(n.startSec) && n.startSec > startSec);
       if (next) {
         endSec = Math.round(next.startSec * 1000) / 1000;
       } else {
@@ -239,7 +247,7 @@ export function finalizeTimedCues(rawCues) {
 }
 
 /**
- * 解析使用者貼上的歌詞（自動辨識 SRT、LRC／區間標記、或無時間碼純文字）。
+ * 解析使用者貼上的歌詞（自動辨識 SRT、LRC／區間標記、混合部分對時或無時間碼純文字）。
  * 回傳 { format, hasTimestamps, meta: { title, artist }, cues }。
  */
 export function parseLyricsInput(rawText) {
@@ -249,7 +257,7 @@ export function parseLyricsInput(rawText) {
 
   const srtCues = tryParseSrt(source);
   if (srtCues && srtCues.length) {
-    return { format: 'srt', hasTimestamps: true, meta, cues: finalizeTimedCues(srtCues) };
+    return { format: 'srt', hasTimestamps: true, meta, cues: finalizeTimedCues(srtCues, { preserveOrder: false }) };
   }
 
   const lines = source.replace(/^\uFEFF/, '').split(/\r?\n/);
@@ -258,7 +266,11 @@ export function parseLyricsInput(rawText) {
   const lrcTagsRe = new RegExp(`^((?:\\[${tsPart}\\])+)\\s*(.*)$`);
   const metaTagRe = /^\[(ti|ar|al|by|offset):([^\]]*)\]$/i;
 
-  const timed = [];
+  const entries = [];
+  let hasTimed = false;
+  let hasMultiTagExpansion = false;
+  let hasUntimed = false;
+
   for (const rawLine of lines) {
     const line = rawLine.trim();
     if (!line) continue;
@@ -276,7 +288,8 @@ export function parseLyricsInput(rawText) {
       const endSec = parseTimestampSec(rangeMatch[2]);
       const fields = splitPipeFields(rangeMatch[3]);
       if (startSec !== null && fields.text) {
-        timed.push({
+        hasTimed = true;
+        entries.push({
           startSec,
           endSec: endSec !== null && endSec > startSec ? endSec : null,
           ...fields,
@@ -294,25 +307,36 @@ export function parseLyricsInput(rawText) {
       if (!fields.text) {
         /* 空時間戳行常作為前一句間奏結尾時間 */
         const endMark = stamps[0];
-        const prev = timed[timed.length - 1];
-        if (prev && endMark !== undefined && prev.endSec === null && endMark > prev.startSec) {
+        const prev = entries[entries.length - 1];
+        if (prev && Number.isFinite(prev.startSec) && endMark !== undefined && prev.endSec === null && endMark > prev.startSec) {
           prev.endSec = endMark;
         }
         continue;
       }
+      if (stamps.length > 1) hasMultiTagExpansion = true;
       for (const startSec of stamps) {
-        timed.push({ startSec, endSec: null, ...fields });
+        hasTimed = true;
+        entries.push({ startSec, endSec: null, ...fields });
       }
+      continue;
+    }
+    /* 無時間碼純歌詞行：於混合部分對時或純歌詞模式下皆完整保留 */
+    const fields = splitPipeFields(line);
+    if (fields.text) {
+      hasUntimed = true;
+      entries.push({ startSec: null, endSec: null, ...fields });
     }
   }
 
-  if (timed.length) {
-    /* 同時間戳相鄰雙語／多行 LRC（差 <= 0.05 秒）自動合併至同一句：第 2 行作翻譯、第 3+ 行作補充筆記 */
-    const sorted = timed.sort((a, b) => a.startSec - b.startSec);
+  if (hasTimed) {
+    /* 若全部都有時間碼（典型 LRC 或多標籤副歌展開），先依時間排序再合併同時間雙語；若含未標記句則保留原順序以免錯亂 */
+    const ordered = (!hasUntimed || hasMultiTagExpansion) && !hasUntimed
+      ? [...entries].sort((a, b) => a.startSec - b.startSec)
+      : entries;
     const merged = [];
-    for (const item of sorted) {
+    for (const item of ordered) {
       const prev = merged[merged.length - 1];
-      if (prev && Math.abs(prev.startSec - item.startSec) <= 0.05) {
+      if (prev && Number.isFinite(prev.startSec) && Number.isFinite(item.startSec) && Math.abs(prev.startSec - item.startSec) <= 0.05) {
         if (!prev.zh && !item.zh) {
           prev.zh = item.text;
         } else {
@@ -326,56 +350,35 @@ export function parseLyricsInput(rawText) {
         merged.push(item);
       }
     }
-    return { format: 'lrc', hasTimestamps: true, meta, cues: finalizeTimedCues(merged) };
+    return { format: 'lrc', hasTimestamps: true, meta, cues: finalizeTimedCues(merged, { preserveOrder: true }) };
   }
 
-  /* 無時間碼純歌詞（供 Tap-to-Sync 節拍對時器或純閱讀） */
-  const plain = [];
-  for (const rawLine of lines) {
-    const line = rawLine.trim();
-    if (!line || metaTagRe.test(line)) continue;
-    const fields = splitPipeFields(line);
-    if (!fields.text) continue;
-    plain.push({
-      id: `c${plain.length + 1}`,
-      startSec: null,
-      endSec: null,
-      ...fields,
-    });
-    if (plain.length >= MAX_CUES_PER_VIDEO) break;
-  }
+  const plain = entries.slice(0, MAX_CUES_PER_VIDEO).map((item, idx) => ({
+    id: `c${idx + 1}`,
+    ...item,
+  }));
   return { format: 'plain', hasTimestamps: false, meta, cues: plain };
 }
 
 /**
- * 依播放秒數以二分搜尋找出目前高亮句索引；僅搜尋開頭連續已標記時間的區段，保留後方未標記句不受影響。
+ * 依播放秒數找出目前高亮句索引；逐句掃描所有帶時間碼的項目，
+ * 即使中間或開頭存在未標記時間的句子，後方已標記句仍可正確高亮。
  */
 export function findActiveCueIndex(cues, currentSec) {
   if (!Array.isArray(cues) || !cues.length || !Number.isFinite(currentSec)) return -1;
-  let timedCount = 0;
-  while (timedCount < cues.length && Number.isFinite(cues[timedCount]?.startSec)) {
-    timedCount += 1;
-  }
-  if (!timedCount) return -1;
-  let lo = 0;
-  let hi = timedCount - 1;
-  let candidate = -1;
-  while (lo <= hi) {
-    const mid = (lo + hi) >> 1;
-    const start = cues[mid].startSec;
-    if (start <= currentSec + 0.02) {
-      candidate = mid;
-      lo = mid + 1;
-    } else {
-      hi = mid - 1;
+  let bestIdx = -1;
+  let bestStart = -1;
+  for (let i = 0; i < cues.length; i += 1) {
+    const cue = cues[i];
+    if (!Number.isFinite(cue?.startSec)) continue;
+    if (cue.startSec > currentSec + 0.02) continue;
+    if (Number.isFinite(cue.endSec) && currentSec > cue.endSec + 0.35) continue;
+    if (cue.startSec >= bestStart) {
+      bestStart = cue.startSec;
+      bestIdx = i;
     }
   }
-  if (candidate < 0) return -1;
-  const cue = cues[candidate];
-  if (Number.isFinite(cue.endSec) && currentSec > cue.endSec + 0.35) {
-    return -1;
-  }
-  return candidate;
+  return bestIdx;
 }
 
 /**
@@ -507,13 +510,8 @@ export function sanitizeVideoItem(raw, { now = Date.now(), defaultLang = 'ja', a
   }
   if (!cleanedCues.length) return null;
 
-  const timedPart = cleanedCues.filter((c) => Number.isFinite(c.startSec));
-  const untimedPart = cleanedCues.filter((c) => !Number.isFinite(c.startSec));
-  const finalizedTimed = timedPart.length ? finalizeTimedCues(timedPart) : [];
-  const cues = [
-    ...finalizedTimed,
-    ...untimedPart.map((c, idx) => ({ ...c, id: `c${finalizedTimed.length + idx + 1}` })),
-  ].slice(0, MAX_CUES_PER_VIDEO);
+  /* 保留原始歌詞順序（不把未標記句強行搬到最後），僅為有 startSec 且缺 endSec 的句子補齊結束時間 */
+  const cues = finalizeTimedCues(cleanedCues, { preserveOrder: true });
 
   const rawId = String(raw.id ?? '').trim();
   const safeId = /^[A-Za-z0-9_-]{3,64}$/.test(rawId) ? rawId : `custom-${now}`;

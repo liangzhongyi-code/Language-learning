@@ -56,6 +56,35 @@ const commonPrefix = (a, b) => {
  * 不能被同字的名詞（出、歩）搶走。
  */
 const PARTICLES = new Set(['は', 'が', 'を', 'に', 'で', 'と', 'も', 'の', 'へ', 'や', 'か', 'ね', 'よ', 'さ']);
+const MULTI_PARTICLES = ['まで', 'だけ', 'ばかり', 'なら', 'から', 'より', 'ほど', 'くらい', 'ぐらい', 'など', 'でも', 'には', 'とは', 'では'];
+
+/**
+ * 檢查動詞／形容詞詞庫語尾與句中實際接續假名的相容性，協助無 reading 時區分同漢字多義詞（如 出る/出す、着く/着る、起こる/起こす）。
+ */
+function conjugationScore(word, common, rest) {
+  if (!['verb', 'adjective'].includes(word.pos) || common >= word.target.length) return 0;
+  const dictTail = word.target.slice(common);
+  const ctx = rest.slice(common);
+  if (!ctx) return 0;
+  const firstCtx = ctx[0];
+  if (word.pos === 'adjective' && dictTail === 'い') {
+    return /^[くけか]/.test(ctx) || ctx.startsWith('さ') ? 6 : 0;
+  }
+  const end = dictTail[dictTail.length - 1];
+  if (end === 'す') return /^[さしせそ]/.test(firstCtx) ? 6 : -12;
+  if (end === 'く') return /^[かきけこい]/.test(firstCtx) ? 6 : -12;
+  if (end === 'ぐ') return /^[がぎげごい]/.test(firstCtx) ? 6 : -12;
+  if (end === 'う') return /^[わいえおっ]/.test(firstCtx) ? 6 : -12;
+  if (end === 'つ') return /^[たちてとっ]/.test(firstCtx) ? 6 : -12;
+  if (end === 'ぶ') return /^[ばびべぼん]/.test(firstCtx) ? 6 : -12;
+  if (end === 'む') return /^[まみめもん]/.test(firstCtx) ? 6 : -12;
+  if (end === 'ぬ') return /^[なにねのん]/.test(firstCtx) ? 6 : -12;
+  if (end === 'る') {
+    if (ctx.startsWith('いた') || ctx.startsWith('いて')) return -10;
+    return /^[らりれろっなまてたよさ]/.test(firstCtx) ? 4 : -4;
+  }
+  return 0;
+}
 
 /**
  * 從句子的 at 位置找題庫裡的詞。chunk 是這個位置的漢字片段，reading 是它在這句裡的讀音。
@@ -65,8 +94,8 @@ const PARTICLES = new Set(['は', 'が', 'を', 'に', 'で', 'と', 'も', 'の
 export function lookupWord(index, text, at, chunk, reading = '') {
   const afterPos = at + chunk.length;
   const after = text[afterPos];
-  const isMadeParticle = text.startsWith('まで', afterPos);
-  const inflected = isKana(after) && !PARTICLES.has(after) && !isMadeParticle;
+  const isMultiParticle = MULTI_PARTICLES.some((p) => text.startsWith(p, afterPos));
+  const inflected = isKana(after) && !PARTICLES.has(after) && !isMultiParticle;
   const starts = [at];
   if (at > 0 && ['お', 'ご'].includes(text[at - 1])) starts.unshift(at - 1);
   let best = null;
@@ -76,13 +105,14 @@ export function lookupWord(index, text, at, chunk, reading = '') {
     for (const word of index.get(rest[0]) || []) {
       const common = commonPrefix(word.target, rest);
       if (common < need) continue;
-      /* 題庫的詞比句子長時，多出來的部分必須是活用的假名，不能是另一個漢字 */
-      if (common < word.target.length && !isKana(word.target[common])) continue;
+      /* 題庫的詞比句子長時，多出來的部分必須全為活用的假名，不能夾雜另一個漢字 */
+      if (common < word.target.length && ![...word.target.slice(common)].every(isKana)) continue;
       if (reading && !String(word.reading || '').includes(reading)) continue;
       const exact = common === word.target.length;
       const conjugates = ['verb', 'adjective'].includes(word.pos);
+      const conjBonus = inflected ? conjugationScore(word, common, rest) : 0;
       const score = common * 10 + (exact ? 5 : 0) + (inflected ? (conjugates ? 8 : -8) : 0)
-        - Math.abs(word.target.length - common) - (word.level || 0) * 0.01;
+        + conjBonus - Math.abs(word.target.length - common) - (word.level || 0) * 0.01;
       if (!best || score > best.score) best = { word, score };
     }
   }
