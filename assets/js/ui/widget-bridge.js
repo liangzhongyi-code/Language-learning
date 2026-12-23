@@ -82,6 +82,14 @@ export async function startDesktopDrag() {
   return call('widget_start_drag');
 }
 
+export async function startDesktopResize(direction) {
+  return call('widget_start_resize', { direction });
+}
+
+export async function openDesktopAuthUrl(url) {
+  return call('widget_open_auth_url', { url });
+}
+
 export async function setDesktopShortcut(shortcut) {
   return call('widget_set_shortcut', { shortcut });
 }

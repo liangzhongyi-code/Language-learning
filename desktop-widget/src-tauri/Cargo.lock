@@ -1908,7 +1908,7 @@ dependencies = [
 
 [[package]]
 name = "lang-learn-desktop-widget"
-version = "0.1.5"
+version = "0.1.6"
 dependencies = [
  "serde",
  "serde_json",
@@ -1919,6 +1919,7 @@ dependencies = [
  "tauri-plugin-opener",
  "tauri-plugin-single-instance",
  "tauri-plugin-updater",
+ "tauri-runtime",
 ]
 
 [[package]]

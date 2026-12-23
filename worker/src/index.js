@@ -21,6 +21,13 @@ import {
   handleAnalyzeVideo,
   handleDeleteVideo,
 } from './videos.js';
+import {
+  handleDesktopAuthInit,
+  handleDesktopAuthStart,
+  handleDesktopAuthApprove,
+  handleDesktopAuthClaim,
+} from './desktop-auth.js';
+import { handleTts } from './tts.js';
 
 /**
  * 路由表：key 為「方法 路徑」，value 為 (request, env, ctx, url, params) => Response。
@@ -28,6 +35,11 @@ import {
 const routes = new Map([
   ['GET /api/auth/start', handleStart],
   ['GET /api/auth/callback', handleCallback],
+  ['POST /api/auth/desktop/init', handleDesktopAuthInit],
+  ['GET /api/auth/desktop/start', handleDesktopAuthStart],
+  ['POST /api/auth/desktop/approve', handleDesktopAuthApprove],
+  ['POST /api/auth/desktop/claim', handleDesktopAuthClaim],
+  ['GET /api/tts', handleTts],
   ['GET /api/me', handleMe],
   ['POST /api/auth/logout', handleLogout],
   ['DELETE /api/account', handleDeleteAccount],

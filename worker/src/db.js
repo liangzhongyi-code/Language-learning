@@ -535,3 +535,76 @@ export async function recordVideoAiUsage(db, { id, userId, dayKey, youtubeId, no
     .bind(id, userId, dayKey, youtubeId, now)
     .run();
 }
+
+/**
+ * 清除過期的桌寵快速登入交接紀錄。
+ */
+export async function purgeExpiredDesktopGrants(db, now) {
+  await db.prepare('DELETE FROM desktop_auth_grants WHERE expires_at <= ?').bind(now).run();
+}
+
+/**
+ * 建立一筆桌寵快速登入交接紀錄（code 與 pollToken 只存 SHA-256 雜湊）。
+ */
+export async function insertDesktopGrant(db, { codeHash, pollHash, now, expiresAt }) {
+  await db
+    .prepare(
+      'INSERT INTO desktop_auth_grants(code_hash, poll_hash, user_id, status, created_at, expires_at) '
+        + "VALUES (?, ?, NULL, 'pending', ?, ?)",
+    )
+    .bind(codeHash, pollHash, now, expiresAt)
+    .run();
+}
+
+/**
+ * 依 code_hash 查詢桌寵快速登入交接紀錄。
+ */
+export async function findDesktopGrantByCodeHash(db, codeHash) {
+  return db
+    .prepare('SELECT code_hash, poll_hash, user_id, status, expires_at FROM desktop_auth_grants WHERE code_hash = ?')
+    .bind(codeHash)
+    .first();
+}
+
+/**
+ * 將待確認的桌寵快速登入標記為已核准並綁定使用者。
+ */
+export async function approveDesktopGrant(db, { codeHash, userId, now }) {
+  const res = await db
+    .prepare(
+      "UPDATE desktop_auth_grants SET status = 'approved', user_id = ? "
+        + "WHERE code_hash = ? AND status = 'pending' AND expires_at > ?",
+    )
+    .bind(userId, codeHash, now)
+    .run();
+  return (res.meta?.changes ?? 0) === 1;
+}
+
+/**
+ * 依 poll_hash 查詢桌寵快速登入狀態；已核准時連同使用者與白名單角色一起回傳。
+ */
+export async function findDesktopGrantByPollHash(db, pollHash) {
+  return db
+    .prepare(
+      'SELECT g.code_hash, g.user_id, g.status, g.expires_at, u.email AS email, a.role AS role '
+        + 'FROM desktop_auth_grants g '
+        + 'LEFT JOIN users u ON g.user_id = u.id '
+        + 'LEFT JOIN allowed_emails a ON a.email = u.email '
+        + 'WHERE g.poll_hash = ?',
+    )
+    .bind(pollHash)
+    .first();
+}
+
+/**
+ * 領取並刪除已核准的桌寵快速登入交接紀錄（一次性原子消耗）。
+ */
+export async function consumeApprovedDesktopGrant(db, pollHash, now) {
+  return db
+    .prepare(
+      "DELETE FROM desktop_auth_grants WHERE poll_hash = ? AND status = 'approved' AND expires_at > ? "
+        + 'RETURNING user_id',
+    )
+    .bind(pollHash, now)
+    .first();
+}

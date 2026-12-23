@@ -76,22 +76,22 @@ export async function run({ page, origin }) {
   );
   await page.locator('[data-action="close-settings"]').click();
 
-  /* 縮成桌寵極小待機態：保留右上 ⤢ 展開，底部僅留發音與右箭頭 →（移除底部展開鈕），支援雙擊展開 */
+  /* 縮成簡易模式：保留右上 ⤢ 展開，底部僅留發音與右箭頭 →，顯示漢字假名讀音，並支援雙擊展開 */
   await page.locator('.w-topbar [data-action="to-pet"]').click();
   await page.waitForSelector('.w-shell.mode-pet');
   const nextArrow = await page.locator('[data-action="pet-next"]').textContent();
-  assert.equal(nextArrow?.trim(), '→', '最小模式的下一個按鈕應為右箭頭 →');
-  assert.equal(await page.locator('.w-pet-actions [data-action="to-mini"]').count(), 0, '最小模式底部不應再顯示展開按鈕');
+  assert.equal(nextArrow?.trim(), '→', '簡易模式的下一個按鈕應為右箭頭 →');
+  assert.equal(await page.locator('.w-pet-actions [data-action="to-mini"]').count(), 0, '簡易模式底部不應再顯示展開按鈕');
   assert.equal((await page.locator('.w-pet-expand').textContent())?.trim(), '⤢', '右上角應保留 ⤢ 展開按鈕');
   const box = await page.locator('.w-shell.mode-pet').boundingBox();
-  assert.ok(box && box.width <= 100 && box.height <= 100, `桌寵待機態尺寸應 <= 100px，實際 ${box?.width}x${box?.height}`);
+  assert.ok(box && box.width <= 120 && box.height <= 120, `簡易模式網頁預覽尺寸應精巧，實際 ${box?.width}x${box?.height}`);
 
   await page.locator('.w-pet').dblclick({ position: { x: 48, y: 48 } });
   await page.waitForSelector('.w-shell.mode-mini');
 
   await page.locator('.w-topbar [data-action="to-pet"]').click();
   await page.waitForSelector('.w-shell.mode-pet');
-  await page.locator('.w-pet-expand').click();
+  await page.locator('.w-pet-expand').click({ force: true });
   await page.waitForSelector('.w-shell.mode-mini');
 
   /* 驗證桌面外殼橋接：四角貼齊、置頂、開機自啟、拖曳、切桌寵與展開、快捷鍵與隱藏皆正確呼叫指令 */
@@ -155,7 +155,13 @@ export async function run({ page, origin }) {
   await page.locator('[data-action="hide-window"]').click();
   await page.locator('.w-drawer [data-action="to-pet"]').click();
   await page.waitForSelector('.w-shell.mode-pet');
-  await page.locator('.w-pet-expand').click();
+  /* 簡易模式支援八方向手動縮放邊緣 */
+  const seHandle = await page.locator('[data-resize="se"]').boundingBox();
+  assert.ok(seHandle, '桌面簡易模式應渲染右下縮放感應角');
+  await page.mouse.move(seHandle.x + 4, seHandle.y + 4);
+  await page.mouse.down();
+  await page.mouse.up();
+  await page.locator('.w-pet-expand').click({ force: true });
   await page.waitForSelector('.w-shell.mode-mini');
 
   const calls = await page.evaluate(() => window.__MOCK_CALLS__);
@@ -163,6 +169,7 @@ export async function run({ page, origin }) {
   for (const required of [
     'widget_get_state',
     'widget_start_drag',
+    'widget_start_resize',
     'widget_snap_corner',
     'widget_set_always_on_top',
     'widget_set_autostart',
@@ -175,8 +182,25 @@ export async function run({ page, origin }) {
   }
   assert.ok(calls.some((c) => c.cmd === 'widget_snap_corner' && c.args.corner === 'tl'), '應支援貼齊左上角');
   assert.ok(calls.some((c) => c.cmd === 'widget_snap_corner' && c.args.corner === 'br'), '應支援貼齊右下角');
-  assert.ok(calls.some((c) => c.cmd === 'widget_set_mode' && c.args.mode === 'pet'), '應通知外殼縮成桌寵');
+  assert.ok(calls.some((c) => c.cmd === 'widget_set_mode' && c.args.mode === 'pet'), '應通知外殼切換簡易模式');
   assert.ok(calls.some((c) => c.cmd === 'widget_set_mode' && c.args.mode === 'mini'), '應通知外殼展開回迷你');
+
+  /* 窄視窗（480px）全站防破圖檢查：設定面板與更多選單不得超出視窗左右邊界，主要頁面無水平溢出 */
+  await page.setViewportSize({ width: 480, height: 760 });
+  for (const path of ['/ja/index.html', '/ja/daily.html', '/ja/kana.html', '/ja/vocabulary.html', '/ja/grammar.html', '/ja/kanji.html', '/ja/quiz.html', '/ja/exam.html', '/ja/videos.html', '/en/index.html']) {
+    await page.goto(origin + path);
+    await page.waitForSelector('.topbar');
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    assert.ok(overflow <= 2, `${path} 在 480px 窄視窗不應水平溢出（超出 ${overflow}px）`);
+  }
+  await page.goto(origin + '/ja/index.html');
+  await page.locator('.appearance-toggle').click();
+  await page.waitForSelector('.appearance[open] .appearance-panel');
+  const panelBox = await page.locator('.appearance-panel').boundingBox();
+  assert.ok(
+    panelBox && panelBox.x >= 4 && panelBox.x + panelBox.width <= 476,
+    `480px 視窗下設定面板不可切出畫面外（x=${panelBox?.x}, right=${panelBox ? panelBox.x + panelBox.width : 0}）`,
+  );
 
   assert.deepEqual(errors, [], `頁面不應出現未捕捉例外：${errors.join('; ')}`);
   await page.evaluate(() => localStorage.removeItem('lang-learn.widget.v1'));

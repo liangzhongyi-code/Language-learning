@@ -114,6 +114,17 @@ export async function mountCloudView(host, { root = './', api = createCloudApi()
   const menu = make('details', '', 'cloud-menu');
   const summary = make('summary', '雲端同步');
   const panel = make('div', '', 'cloud-menu-panel card');
+  const fitCloudPanel = () => {
+    if (!menu.open) return;
+    panel.style.setProperty('--popover-shift-x', '0px');
+    const rect = panel.getBoundingClientRect();
+    let shiftX = 0;
+    if (rect.left < 12) shiftX = 12 - rect.left;
+    else if (rect.right > win.innerWidth - 12) shiftX = (win.innerWidth - 12) - rect.right;
+    if (shiftX !== 0) panel.style.setProperty('--popover-shift-x', `${Math.round(shiftX)}px`);
+  };
+  menu.addEventListener('toggle', fitCloudPanel);
+  win.addEventListener('resize', fitCloudPanel);
   const email = make('p', account.email);
   const note = make('p', authNote);
   const status = make('p');

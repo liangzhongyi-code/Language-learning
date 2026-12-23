@@ -20,6 +20,7 @@ html, body {
 html {
   -webkit-text-size-adjust: 100%;
   color-scheme: var(--color-scheme);
+  overflow-x: clip;
 }
 
 body {
@@ -220,6 +221,7 @@ footer.wrap {
   right: 0;
   top: calc(100% + 8px);
   min-width: 196px;
+  max-width: calc(100vw - 24px);
   background: var(--surface);
   border: var(--border-w) solid var(--border-strong);
   border-radius: var(--radius-md);
@@ -228,6 +230,7 @@ footer.wrap {
   display: grid;
   gap: 3px;
   z-index: 65;
+  transform: translateX(var(--popover-shift-x, 0px));
 }
 
 .nav-more-menu a {
@@ -342,6 +345,7 @@ footer.wrap {
   border: var(--border-w) solid var(--border-strong);
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-lg);
+  transform: translateX(var(--popover-shift-x, 0px));
 }
 
 .appearance-head {
@@ -704,6 +708,7 @@ footer.wrap {
   z-index: 70;
   width: min(23rem, calc(100vw - 24px));
   overflow-wrap: anywhere;
+  transform: translateX(var(--popover-shift-x, 0px));
 }
 
 .cloud-menu-panel p {
@@ -1688,12 +1693,22 @@ html.has-keyboard .cz-word .key {
     flex-wrap: nowrap;
     padding-bottom: 4px;
   }
-  .nav-more {
+  .nav-more,
+  .appearance,
+  .cloud-menu {
     position: static;
   }
   .nav-more-menu {
-    right: 14px;
+    right: 12px;
     left: auto;
+  }
+  .appearance-panel,
+  .cloud-menu-panel {
+    left: 12px;
+    right: 12px;
+    width: auto;
+    max-width: 390px;
+    margin-left: auto;
   }
   .topbar-right {
     margin-left: auto;

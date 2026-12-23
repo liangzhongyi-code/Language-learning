@@ -120,7 +120,13 @@ export function bindAppearance() {
   const fitPanel = () => {
     if (!panel.open) return;
     const content = panel.querySelector('.appearance-panel');
-    const room = Math.max(0, window.innerHeight - content.getBoundingClientRect().top - 16);
+    content.style.setProperty('--popover-shift-x', '0px');
+    const rect = content.getBoundingClientRect();
+    let shiftX = 0;
+    if (rect.left < 12) shiftX = 12 - rect.left;
+    else if (rect.right > window.innerWidth - 12) shiftX = (window.innerWidth - 12) - rect.right;
+    if (shiftX !== 0) content.style.setProperty('--popover-shift-x', `${Math.round(shiftX)}px`);
+    const room = Math.max(0, window.innerHeight - rect.top - 16);
     content.style.setProperty('--appearance-room', `${room}px`);
   };
   panel.addEventListener('toggle', fitPanel);

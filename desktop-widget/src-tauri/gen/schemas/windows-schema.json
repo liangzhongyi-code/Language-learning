@@ -345,10 +345,10 @@
       "description": "Permission identifier",
       "oneOf": [
         {
-          "description": "允許本機啟動器與官方學習網站呼叫桌寵視窗、拖曳、角落定位、快捷鍵、置頂、自啟與自動更新指令。",
+          "description": "允許本機啟動器與官方學習網站呼叫桌寵視窗、拖曳、縮放、角落定位、快捷鍵、置頂、自啟、外部登入與自動更新指令。",
           "type": "string",
           "const": "allow-widget-commands",
-          "markdownDescription": "允許本機啟動器與官方學習網站呼叫桌寵視窗、拖曳、角落定位、快捷鍵、置頂、自啟與自動更新指令。"
+          "markdownDescription": "允許本機啟動器與官方學習網站呼叫桌寵視窗、拖曳、縮放、角落定位、快捷鍵、置頂、自啟、外部登入與自動更新指令。"
         },
         {
           "description": "This permission set configures if your\napplication can enable or disable auto\nstarting the application on boot.\n\n#### Granted Permissions\n\nIt allows all to check, enable and\ndisable the automatic start on boot.\n\n\n#### This default permission set includes:\n\n- `allow-enable`\n- `allow-disable`\n- `allow-is-enabled`",

@@ -1,6 +1,6 @@
 [[permission]]
 identifier = "allow-widget-commands"
-description = "允許本機啟動器與官方學習網站呼叫桌寵視窗、拖曳、角落定位、快捷鍵、置頂、自啟與自動更新指令。"
+description = "允許本機啟動器與官方學習網站呼叫桌寵視窗、拖曳、縮放、角落定位、快捷鍵、置頂、自啟、外部登入與自動更新指令。"
 commands.allow = [
   "widget_get_state",
   "widget_set_mode",
@@ -8,9 +8,11 @@ commands.allow = [
   "widget_set_always_on_top",
   "widget_hide",
   "widget_start_drag",
+  "widget_start_resize",
   "widget_set_shortcut",
   "widget_set_autostart",
   "widget_check_update",
   "widget_install_update",
-  "widget_open_release_page"
+  "widget_open_release_page",
+  "widget_open_auth_url"
 ]

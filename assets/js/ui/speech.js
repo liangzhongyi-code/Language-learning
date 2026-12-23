@@ -30,6 +30,64 @@ const readyCallbacks = [];
  * 它的清理動作會把後來才開始的那一段的視覺回饋一起抹掉。
  */
 let currentUtterance = null;
+let currentAudio = null;
+const ttsBlobCache = new Map();
+
+function stopAudioFallback() {
+  if (!currentAudio) return;
+  try {
+    currentAudio.pause();
+    currentAudio.currentTime = 0;
+  } catch { /* 略過 */ }
+  currentAudio = null;
+}
+
+function canUseServerTts() {
+  return typeof window !== 'undefined'
+    && typeof Audio !== 'undefined'
+    && /^https?:$/.test(window.location?.protocol || '');
+}
+
+function playServerTts(content, lang, { el, rate } = {}) {
+  const key = `${lang}:${content}`;
+  const run = async () => {
+    try {
+      let src = ttsBlobCache.get(key);
+      if (!src) {
+        const res = await fetch(`/api/tts?lang=${encodeURIComponent(lang)}&text=${encodeURIComponent(content)}`);
+        if (!res.ok) return;
+        const blob = await res.blob();
+        src = URL.createObjectURL(blob);
+        if (ttsBlobCache.size > 120) {
+          const firstKey = ttsBlobCache.keys().next().value;
+          const oldUrl = ttsBlobCache.get(firstKey);
+          if (oldUrl) URL.revokeObjectURL(oldUrl);
+          ttsBlobCache.delete(firstKey);
+        }
+        ttsBlobCache.set(key, src);
+      }
+      const audio = new Audio(src);
+      const numericRate = Number(rate);
+      audio.playbackRate = Number.isFinite(numericRate) && numericRate > 0
+        ? Math.min(1.4, Math.max(0.5, numericRate))
+        : 1;
+      currentAudio = audio;
+      if (el) el.classList.add('is-speaking');
+      const clear = () => {
+        if (currentAudio === audio) {
+          currentAudio = null;
+          if (el) el.classList.remove('is-speaking');
+        }
+      };
+      audio.addEventListener('ended', clear, { once: true });
+      audio.addEventListener('error', clear, { once: true });
+      await audio.play();
+    } catch {
+      if (el) el.classList.remove('is-speaking');
+    }
+  };
+  void run();
+}
 
 /**
  * 語音清單更新時要重新評估的降級提示
@@ -136,6 +194,7 @@ export function onVoicesChanged(callback) {
  * 停止目前的朗讀
  */
 export function cancel() {
+  stopAudioFallback();
   if (!isSupported()) return;
   currentUtterance = null;
   window.speechSynthesis.cancel();
@@ -144,20 +203,30 @@ export function cancel() {
 /**
  * 朗讀一段文字。
  * 空字串是安全的空動作。連續呼叫會中斷前一段，不會兩段重疊。
+ * 若裝置缺少目標語言的系統語音（例如未裝日文語音包的 Windows WebView2），自動降級改播同源 /api/tts 音訊。
  *
  * 傳入 el 時，朗讀期間會在該元素上掛 is-speaking，方便做視覺回饋。
  */
 export function speak(text, lang, { el, rate } = {}) {
-  if (!isSupported()) return;
   const content = String(text || '').trim();
   if (!content) return;
 
   cancel();
   document.querySelectorAll('.is-speaking').forEach((n) => n.classList.remove('is-speaking'));
 
+  if (isSupported() && !voices.length) refreshVoices();
+  const voice = isSupported()
+    ? voices.find((v) => (v.lang || '').toLowerCase().startsWith(lang.toLowerCase()))
+    : null;
+
+  if (!voice && canUseServerTts()) {
+    playServerTts(content, lang, { el, rate });
+    return;
+  }
+  if (!isSupported()) return;
+
   const utterance = new SpeechSynthesisUtterance(content);
   utterance.lang = LANG_TAGS[lang] || lang;
-  const voice = voices.find((v) => (v.lang || '').toLowerCase().startsWith(lang.toLowerCase()));
   if (voice) utterance.voice = voice;
   const numericRate = Number(rate);
   utterance.rate = Number.isFinite(numericRate) && numericRate > 0

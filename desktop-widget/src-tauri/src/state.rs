@@ -154,6 +154,54 @@ fn default_shortcut() -> String {
     DEFAULT_SHORTCUT.to_string()
 }
 
+pub const PET_MIN_SIZE: f64 = 96.0;
+pub const PET_MAX_SIZE: f64 = 640.0;
+
+pub fn clamp_pet_size(w: f64, h: f64) -> (f64, f64) {
+    let cw = if w.is_finite() {
+        w.clamp(PET_MIN_SIZE, PET_MAX_SIZE).round()
+    } else {
+        PET_MIN_SIZE
+    };
+    let ch = if h.is_finite() {
+        h.clamp(PET_MIN_SIZE, PET_MAX_SIZE).round()
+    } else {
+        PET_MIN_SIZE
+    };
+    (cw, ch)
+}
+
+/// 僅允許開啟官方站台發起的桌寵快速登入網址（防任意外部 URL 濫用）。
+pub fn allowed_auth_start_url(raw: &str) -> bool {
+    let Ok(url) = tauri::Url::parse(raw) else {
+        return false;
+    };
+    if url.scheme() != "https"
+        || url.host_str() != Some("lang-learn.lang-learn.workers.dev")
+        || url.port().is_some()
+        || !url.username().is_empty()
+        || url.password().is_some()
+        || url.path() != "/api/auth/desktop/start"
+    {
+        return false;
+    }
+    let mut code: Option<String> = None;
+    for (k, v) in url.query_pairs() {
+        if k != "code" || code.is_some() {
+            return false;
+        }
+        code = Some(v.into_owned());
+    }
+    match code {
+        Some(c) => {
+            c.len() == 43
+                && c.bytes()
+                    .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
+        }
+        None => false,
+    }
+}
+
 /// 跨版本向下相容的桌寵狀態檔。
 /// 未來版本若增減欄位，#[serde(default)] 確保舊版與新版資料都能平滑載入不報錯。
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -170,6 +218,10 @@ pub struct WidgetPrefs {
     pub x: Option<i32>,
     #[serde(default)]
     pub y: Option<i32>,
+    #[serde(default)]
+    pub pet_width: Option<f64>,
+    #[serde(default)]
+    pub pet_height: Option<f64>,
 }
 
 impl Default for WidgetPrefs {
@@ -181,11 +233,20 @@ impl Default for WidgetPrefs {
             shortcut: default_shortcut(),
             x: None,
             y: None,
+            pet_width: None,
+            pet_height: None,
         }
     }
 }
 
 impl WidgetPrefs {
+    pub fn pet_size(&self) -> (f64, f64) {
+        match (self.pet_width, self.pet_height) {
+            (Some(w), Some(h)) => clamp_pet_size(w, h),
+            _ => (PET_MIN_SIZE, PET_MIN_SIZE),
+        }
+    }
+
     pub fn normalized(mut self) -> Self {
         self.schema_version = CURRENT_SCHEMA_VERSION;
         // 啟動時若上次留在 full，仍從 mini 或 pet 回到桌面角落較符合桌寵預期
@@ -196,6 +257,14 @@ impl WidgetPrefs {
         };
         if !is_valid_shortcut(&self.shortcut) {
             self.shortcut = DEFAULT_SHORTCUT.to_string();
+        }
+        if let (Some(w), Some(h)) = (self.pet_width, self.pet_height) {
+            let (cw, ch) = clamp_pet_size(w, h);
+            self.pet_width = Some(cw);
+            self.pet_height = Some(ch);
+        } else {
+            self.pet_width = None;
+            self.pet_height = None;
         }
         self
     }
@@ -337,6 +406,16 @@ mod tests {
         assert!(!is_valid_shortcut("Shift+A"));
         assert!(!is_valid_shortcut("Alt+F4"));
         assert!(!is_valid_shortcut("Ctrl+Alt+Delete"));
+
+        // 簡易模式尺寸邊界與快速登入網址白名單
+        assert_eq!(clamp_pet_size(40.0, 999.0), (96.0, 640.0));
+        assert_eq!(clamp_pet_size(180.4, 160.6), (180.0, 161.0));
+        let valid_code = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNO12";
+        assert!(allowed_auth_start_url(&format!(
+            "https://lang-learn.lang-learn.workers.dev/api/auth/desktop/start?code={valid_code}"
+        )));
+        assert!(!allowed_auth_start_url("https://evil.example.com/api/auth/desktop/start?code=123"));
+        assert!(!allowed_auth_start_url("https://lang-learn.lang-learn.workers.dev/api/auth/desktop/start?code=short"));
     }
 
     #[test]

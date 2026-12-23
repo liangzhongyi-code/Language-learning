@@ -294,9 +294,23 @@ const esc = (s) =>
 /**
  * 綁定「更多 ▾」下拉選單的點擊外側收合與 Escape 鍵關閉
  */
+function clampPopoverInViewport(el) {
+  if (!el) return;
+  el.style.setProperty('--popover-shift-x', '0px');
+  const rect = el.getBoundingClientRect();
+  let shiftX = 0;
+  if (rect.left < 12) shiftX = 12 - rect.left;
+  else if (rect.right > window.innerWidth - 12) shiftX = (window.innerWidth - 12) - rect.right;
+  if (shiftX !== 0) el.style.setProperty('--popover-shift-x', `${Math.round(shiftX)}px`);
+}
+
 function bindNavMore() {
   const more = document.querySelector?.('.nav-more');
   if (!more) return;
+  const menu = more.querySelector?.('.nav-more-menu');
+  const fit = () => { if (more.open) clampPopoverInViewport(menu); };
+  more.addEventListener?.('toggle', fit);
+  window.addEventListener?.('resize', fit);
   document.addEventListener?.('click', (event) => {
     if (more.open && !more.contains(event.target)) more.open = false;
   });

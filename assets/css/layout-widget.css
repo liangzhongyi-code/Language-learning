@@ -111,27 +111,32 @@ body[data-page='widget'].is-desktop .w-shell {
   box-shadow: none;
 }
 
-/* ── 桌寵極小待機態（緊貼字母大小，約 96×96） ── */
+/* ── 簡易模式（最小下限 96×96，可自由拖拉邊框放大；閒置隱藏按鈕、字體與假名隨視窗等比放大） ── */
 .w-shell.mode-pet {
-  width: 96px;
-  height: 96px;
+  width: 112px;
+  height: 112px;
+  min-width: 96px;
+  min-height: 96px;
   border-radius: 20px;
 }
 
 body[data-page='widget'].is-desktop .w-shell.mode-pet {
   width: 100%;
   height: 100%;
+  min-width: 0;
+  min-height: 0;
 }
 
 .w-pet {
   position: relative;
   flex: 1;
+  container-type: size;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  padding: 4px 4px 6px;
-  gap: 1px;
+  padding: 6px;
+  gap: clamp(1px, 2cqmin, 6px);
   cursor: grab;
   background: var(--surface);
   overflow: hidden;
@@ -143,50 +148,57 @@ body[data-page='widget'].is-desktop .w-shell.mode-pet {
 
 .w-pet-badge {
   position: absolute;
-  top: 5px;
-  left: 7px;
-  font-size: 9px;
+  top: clamp(5px, 5cqmin, 12px);
+  left: clamp(7px, 6cqmin, 14px);
+  font-size: clamp(9px, 9cqmin, 15px);
   font-weight: 800;
   color: var(--accent);
   letter-spacing: 0.02em;
   pointer-events: none;
+  opacity: 0.78;
 }
 
 .w-pet-expand {
   position: absolute;
-  top: 4px;
-  right: 4px;
-  width: 20px;
-  height: 20px;
-  min-height: 20px;
+  top: clamp(4px, 4cqmin, 10px);
+  right: clamp(4px, 4cqmin, 10px);
+  z-index: 6;
+  width: clamp(22px, 18cqmin, 32px);
+  height: clamp(22px, 18cqmin, 32px);
+  min-height: 22px;
   padding: 0;
-  border-radius: 6px;
-  border: var(--border-w) solid var(--border);
+  border-radius: 8px;
+  border: var(--border-w) solid var(--border-strong);
   background: var(--surface-2);
-  color: var(--dim);
-  font-size: 11px;
+  color: var(--ink);
+  font-size: clamp(11px, 10cqmin, 16px);
   font-weight: 800;
   line-height: 1;
   cursor: pointer;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  opacity: 0.55;
+  opacity: 0;
+  pointer-events: none;
   transition: opacity 0.14s ease, border-color 0.14s ease, color 0.14s ease;
 }
 
 .w-shell.mode-pet:hover .w-pet-expand,
 .w-shell.mode-pet.is-hovering .w-pet-expand,
+.w-shell.mode-pet:focus-within .w-pet-expand {
+  opacity: 1;
+  pointer-events: auto;
+}
+
 .w-pet-expand:hover,
 .w-pet-expand:focus-visible {
-  opacity: 1;
   border-color: var(--accent);
   color: var(--accent);
 }
 
 .w-pet-glyph {
-  font-size: 38px;
-  line-height: 1;
+  font-size: clamp(42px, 44cqmin, 156px);
+  line-height: 1.02;
   font-weight: 800;
   color: var(--ink);
   letter-spacing: -0.02em;
@@ -195,7 +207,7 @@ body[data-page='widget'].is-desktop .w-shell.mode-pet {
 }
 
 .w-pet-glyph.is-word {
-  font-size: 16px;
+  font-size: clamp(19px, 23cqmin, 68px);
   line-height: 1.15;
   text-align: center;
   max-width: 92%;
@@ -204,8 +216,22 @@ body[data-page='widget'].is-desktop .w-shell.mode-pet {
   white-space: nowrap;
 }
 
+.w-pet-reading {
+  font-size: clamp(13px, 15cqmin, 42px);
+  line-height: 1.15;
+  font-weight: 800;
+  color: var(--accent);
+  max-width: 92%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  pointer-events: none;
+  transition: transform 0.14s ease, opacity 0.14s ease;
+}
+
 .w-pet-sub {
-  font-size: 11px;
+  font-size: clamp(11px, 12cqmin, 30px);
+  line-height: 1.15;
   font-weight: 700;
   color: var(--dim);
   max-width: 92%;
@@ -218,21 +244,27 @@ body[data-page='widget'].is-desktop .w-shell.mode-pet {
 
 .w-shell.mode-pet:hover .w-pet-glyph,
 .w-shell.mode-pet.is-hovering .w-pet-glyph {
-  transform: translateY(-7px);
+  transform: translateY(-6cqmin);
+}
+
+.w-shell.mode-pet:hover .w-pet-reading,
+.w-shell.mode-pet.is-hovering .w-pet-reading {
+  transform: translateY(-6cqmin);
 }
 
 .w-shell.mode-pet:hover .w-pet-sub,
 .w-shell.mode-pet.is-hovering .w-pet-sub {
-  transform: translateY(-8px);
-  opacity: 0.72;
+  transform: translateY(-6cqmin);
+  opacity: 0.78;
 }
 
 .w-pet-actions {
   position: absolute;
-  inset: auto 4px 4px 4px;
+  inset: auto clamp(5px, 5cqmin, 12px) clamp(5px, 5cqmin, 12px) clamp(5px, 5cqmin, 12px);
+  z-index: 6;
   display: flex;
   justify-content: space-between;
-  gap: 2px;
+  gap: 4px;
   opacity: 0;
   transform: translateY(4px);
   pointer-events: none;
@@ -249,14 +281,14 @@ body[data-page='widget'].is-desktop .w-shell.mode-pet {
 
 .w-pet-mini-btn {
   flex: 1;
-  min-height: 21px;
-  height: 21px;
-  padding: 0 2px;
-  border-radius: 6px;
+  min-height: 22px;
+  height: clamp(22px, 18cqmin, 34px);
+  padding: 0 4px;
+  border-radius: 8px;
   border: var(--border-w) solid var(--border-strong);
   background: var(--surface-2);
   color: var(--ink);
-  font-size: 10.5px;
+  font-size: clamp(11px, 10cqmin, 16px);
   font-weight: 800;
   cursor: pointer;
   display: inline-flex;
@@ -275,6 +307,21 @@ body[data-page='widget'].is-desktop .w-shell.mode-pet {
   color: var(--accent-ink);
   font-size: 12px;
 }
+
+/* 簡易模式無邊框八方向手動縮放感應邊緣（僅桌面模式啟用） */
+.w-resize {
+  position: absolute;
+  z-index: 12;
+  background: transparent;
+}
+.w-resize-n { top: 0; left: 10px; right: 10px; height: 5px; cursor: n-resize; }
+.w-resize-s { bottom: 0; left: 10px; right: 10px; height: 5px; cursor: s-resize; }
+.w-resize-e { top: 10px; bottom: 10px; right: 0; width: 5px; cursor: e-resize; }
+.w-resize-w { top: 10px; bottom: 10px; left: 0; width: 5px; cursor: w-resize; }
+.w-resize-nw { top: 0; left: 0; width: 10px; height: 10px; cursor: nw-resize; }
+.w-resize-ne { top: 0; right: 0; width: 10px; height: 10px; cursor: ne-resize; }
+.w-resize-sw { bottom: 0; left: 0; width: 10px; height: 10px; cursor: sw-resize; }
+.w-resize-se { bottom: 0; right: 0; width: 12px; height: 12px; cursor: se-resize; }
 
 /* ── 迷你學習態頂部工具列（可拖曳視窗） ── */
 .w-topbar {
@@ -944,6 +991,22 @@ body[data-page='widget'].is-desktop .w-shell.mode-pet {
   display: flex;
   flex-direction: column;
   gap: 5px;
+}
+
+.w-cloud-email {
+  font-size: 11.5px;
+  font-weight: 800;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+.w-cloud-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--accent);
 }
 
 .w-update-actions {

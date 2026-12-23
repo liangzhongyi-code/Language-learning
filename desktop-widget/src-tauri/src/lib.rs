@@ -2,8 +2,9 @@ mod state;
 
 use serde::Serialize;
 use state::{
-    allowed_widget_url, clamp_to_work_area, corner_position, is_valid_shortcut, load_prefs,
-    save_prefs, WidgetMode, WidgetPrefs, RELEASE_PAGE_URL, REMOTE_HOME_URL, REMOTE_WIDGET_URL,
+    allowed_auth_start_url, allowed_widget_url, clamp_pet_size, clamp_to_work_area,
+    corner_position, is_valid_shortcut, load_prefs, save_prefs, WidgetMode, WidgetPrefs,
+    PET_MIN_SIZE, RELEASE_PAGE_URL, REMOTE_HOME_URL, REMOTE_WIDGET_URL,
 };
 use std::path::PathBuf;
 use std::sync::Mutex;
@@ -12,6 +13,7 @@ use tauri::menu::{MenuBuilder, MenuItemBuilder};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::window::Color;
 use tauri::{AppHandle, LogicalSize, Manager, PhysicalPosition, WebviewWindow, WindowEvent};
+use tauri_runtime::ResizeDirection;
 use tauri_plugin_autostart::{MacosLauncher, ManagerExt as AutostartExt};
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, Shortcut, ShortcutState};
 use tauri_plugin_opener::OpenerExt;
@@ -135,14 +137,18 @@ fn snap_window_to_corner(window: &WebviewWindow, corner: &str) -> Result<(), Str
     Ok(())
 }
 
-fn apply_frameless_style(window: &WebviewWindow, is_full: bool) {
+fn apply_frameless_style(window: &WebviewWindow, mode: WidgetMode) {
+    let is_full = mode == WidgetMode::Full;
+    let is_pet = mode == WidgetMode::Pet;
     let _ = window.set_decorations(is_full);
     let _ = window.set_shadow(is_full);
-    let _ = window.set_resizable(is_full);
+    let _ = window.set_resizable(is_full || is_pet);
     let _ = window.set_skip_taskbar(!is_full);
     if is_full {
+        let _ = window.set_min_size(Some(LogicalSize::new(360.0, 480.0)));
         let _ = window.set_background_color(Some(Color(15, 17, 21, 255)));
     } else {
+        let _ = window.set_min_size(Some(LogicalSize::new(PET_MIN_SIZE, PET_MIN_SIZE)));
         let _ = window.set_background_color(Some(Color(0, 0, 0, 0)));
     }
 }
@@ -151,7 +157,7 @@ fn apply_mode(app: &AppHandle, window: &WebviewWindow, mode: WidgetMode) -> Resu
     let state = app.state::<ManagedState>();
     let prev_mode = *state.current_mode.lock().map_err(|_| "狀態鎖定失敗")?;
 
-    // 記錄切換前的位置與所處象限，讓「桌寵 ↔ 迷你」依最接近的螢幕角落原地縮放不亂跳
+    // 記錄切換前的位置與所處象限，讓「簡易 ↔ 迷你」依最接近的螢幕角落原地縮放不亂跳
     let prev_anchor = if prev_mode != WidgetMode::Full && mode != WidgetMode::Full {
         match (
             window.outer_position(),
@@ -184,12 +190,21 @@ fn apply_mode(app: &AppHandle, window: &WebviewWindow, mode: WidgetMode) -> Resu
         None
     };
 
-    let (w, h) = mode.logical_size();
+    let (w, h) = match mode {
+        WidgetMode::Pet => state
+            .prefs
+            .lock()
+            .map(|p| p.pet_size())
+            .unwrap_or((PET_MIN_SIZE, PET_MIN_SIZE)),
+        _ => mode.logical_size(),
+    };
     let is_full = mode == WidgetMode::Full;
     let prev_is_full = prev_mode == WidgetMode::Full;
     if prev_is_full != is_full {
-        apply_frameless_style(window, is_full);
+        apply_frameless_style(window, mode);
     } else if !is_full {
+        let _ = window.set_resizable(mode == WidgetMode::Pet);
+        let _ = window.set_min_size(Some(LogicalSize::new(PET_MIN_SIZE, PET_MIN_SIZE)));
         let _ = window.set_shadow(false);
         let _ = window.set_background_color(Some(Color(0, 0, 0, 0)));
     }
@@ -352,6 +367,55 @@ fn widget_start_drag(window: WebviewWindow) -> Result<(), String> {
 }
 
 #[tauri::command]
+fn widget_start_resize(
+    app: AppHandle,
+    window: WebviewWindow,
+    direction: String,
+) -> Result<(), String> {
+    ensure_trusted_caller(&window)?;
+    let is_pet = app
+        .state::<ManagedState>()
+        .current_mode
+        .lock()
+        .map(|m| *m == WidgetMode::Pet)
+        .unwrap_or(false);
+    if !is_pet {
+        return Ok(());
+    }
+    let dir = match direction.as_str() {
+        "n" => ResizeDirection::North,
+        "s" => ResizeDirection::South,
+        "e" => ResizeDirection::East,
+        "w" => ResizeDirection::West,
+        "ne" => ResizeDirection::NorthEast,
+        "nw" => ResizeDirection::NorthWest,
+        "se" => ResizeDirection::SouthEast,
+        "sw" => ResizeDirection::SouthWest,
+        _ => return Err("不支援的縮放方向。".into()),
+    };
+    window
+        .as_ref()
+        .window()
+        .start_resize_dragging(dir)
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn widget_open_auth_url(
+    app: AppHandle,
+    window: WebviewWindow,
+    url: String,
+) -> Result<(), String> {
+    ensure_trusted_caller(&window)?;
+    if !allowed_auth_start_url(&url) {
+        return Err("只允許開啟官方站台的桌寵快速登入頁面。".into());
+    }
+    app.opener()
+        .open_url(&url, None::<&str>)
+        .map_err(|e| format!("無法開啟系統預設瀏覽器：{e}"))
+}
+
+#[tauri::command]
 fn widget_set_shortcut(
     app: AppHandle,
     window: WebviewWindow,
@@ -484,7 +548,7 @@ fn widget_open_release_page(app: AppHandle, window: WebviewWindow) -> Result<(),
 fn setup_tray(app: &AppHandle, shortcut: &str) -> Result<(), Box<dyn std::error::Error>> {
     let toggle_item =
         MenuItemBuilder::with_id("toggle", format!("顯示 / 隱藏（{shortcut}）")).build(app)?;
-    let pet_item = MenuItemBuilder::with_id("mode_pet", "桌寵極小模式").build(app)?;
+    let pet_item = MenuItemBuilder::with_id("mode_pet", "簡易模式").build(app)?;
     let mini_item = MenuItemBuilder::with_id("mode_mini", "迷你學習模式（50音／單字）").build(app)?;
     let full_item = MenuItemBuilder::with_id("mode_full", "展開完整網站").build(app)?;
     let snap_br_item = MenuItemBuilder::with_id("snap_br", "貼齊右下角").build(app)?;
@@ -628,11 +692,13 @@ pub fn run() {
             widget_set_always_on_top,
             widget_hide,
             widget_start_drag,
+            widget_start_resize,
             widget_set_shortcut,
             widget_set_autostart,
             widget_check_update,
             widget_install_update,
             widget_open_release_page,
+            widget_open_auth_url,
         ])
         .setup(|app| {
             let data_dir = app
@@ -672,8 +738,11 @@ pub fn run() {
                 })
                 .build()?;
 
-            apply_frameless_style(&window, false);
-            let (w, h) = initial_mode.logical_size();
+            apply_frameless_style(&window, initial_mode);
+            let (w, h) = match initial_mode {
+                WidgetMode::Pet => initial_prefs.pet_size(),
+                _ => initial_mode.logical_size(),
+            };
             let _ = window.set_size(LogicalSize::new(w, h));
             let _ = window.set_always_on_top(initial_prefs.always_on_top);
 
@@ -717,6 +786,41 @@ pub fn run() {
                         if let Ok(mut prefs) = state.prefs.lock() {
                             prefs.x = Some(pos.x);
                             prefs.y = Some(pos.y);
+                        }
+                        let should_save = state
+                            .last_move_save
+                            .lock()
+                            .map(|mut last| {
+                                let now = Instant::now();
+                                let ok = last
+                                    .map(|t| now.duration_since(t) >= Duration::from_millis(350))
+                                    .unwrap_or(true);
+                                if ok {
+                                    *last = Some(now);
+                                }
+                                ok
+                            })
+                            .unwrap_or(false);
+                        if should_save {
+                            persist_prefs(&app_for_event);
+                        }
+                    }
+                }
+                WindowEvent::Resized(size) => {
+                    let state = app_for_event.state::<ManagedState>();
+                    let is_pet = state
+                        .current_mode
+                        .lock()
+                        .map(|m| *m == WidgetMode::Pet)
+                        .unwrap_or(false);
+                    if is_pet {
+                        let scale = win_for_event.scale_factor().unwrap_or(1.0);
+                        let lw = (size.width as f64) / scale;
+                        let lh = (size.height as f64) / scale;
+                        let (cw, ch) = clamp_pet_size(lw, lh);
+                        if let Ok(mut prefs) = state.prefs.lock() {
+                            prefs.pet_width = Some(cw);
+                            prefs.pet_height = Some(ch);
                         }
                         let should_save = state
                             .last_move_save
@@ -783,11 +887,13 @@ mod acl_tests {
             "widget_set_always_on_top",
             "widget_hide",
             "widget_start_drag",
+            "widget_start_resize",
             "widget_set_shortcut",
             "widget_set_autostart",
             "widget_check_update",
             "widget_install_update",
             "widget_open_release_page",
+            "widget_open_auth_url",
         ] {
             assert!(
                 authority

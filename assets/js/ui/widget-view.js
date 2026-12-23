@@ -26,15 +26,18 @@ import {
   formatShortcutFromKeyEvent,
 } from '../core/widget-kana.js';
 import { speak, isSupported as speechSupported } from './speech.js';
-import { getLearningStore } from './platform/learning-store.js';
+import { getLearningStore, newOperationId } from './platform/learning-store.js';
+import { cloudMode } from '../core/cloud-origin.js';
+import { CLOUD_CONFIG } from '../config/cloud.js';
 import {
-  isDesktopWidget,
   getDesktopState,
   setDesktopMode,
   snapDesktopCorner,
   setDesktopAlwaysOnTop,
   hideDesktopWindow,
   startDesktopDrag,
+  startDesktopResize,
+  openDesktopAuthUrl,
   setDesktopShortcut,
   setDesktopAutostart,
   checkDesktopUpdate,
@@ -95,6 +98,16 @@ export async function mountWidget(root) {
   let recordingShortcut = false;
   let shortcutMsg = '';
   let settingMsg = '';
+  const isCloudOrigin = cloudMode(window.location.origin, CLOUD_CONFIG) === 'cloud';
+  let cloudAccount = null;
+  let cloudSyncStatus = isCloudOrigin ? 'checking' : 'local';
+  let cloudSyncText = isCloudOrigin ? '正在確認雲端帳號…' : '本機離線模式';
+  let cloudActions = [];
+  let cloudNote = '';
+  let cloudRunner = null;
+  let cloudApiRef = null;
+  let authPollTimer = null;
+  let authPolling = false;
   let updateInfo = {
     status: 'idle',
     message: desktop.desktop
@@ -103,6 +116,229 @@ export async function mountWidget(root) {
     version: '',
     releaseUrl: desktop.releaseUrl,
   };
+
+  function stopAuthPolling() {
+    if (authPollTimer) {
+      window.clearInterval(authPollTimer);
+      authPollTimer = null;
+    }
+    authPolling = false;
+  }
+
+  async function reloadWordsIfNeeded() {
+    if (!wordsLoaded) return;
+    wordsLoaded = false;
+    await ensureWordsLoaded();
+    render();
+  }
+
+  async function initCloudAccount() {
+    if (!isCloudOrigin) return;
+    try {
+      const [
+        { createCloudApi },
+        { createCloudBaseline },
+        { createCloudSyncRunner },
+        { presentSyncState },
+      ] = await Promise.all([
+        import('./platform/cloud-api.js'),
+        import('./platform/cloud-baseline.js'),
+        import('./platform/cloud-sync-runner.js'),
+        import('./cloud-view.js'),
+      ]);
+      cloudApiRef = createCloudApi();
+      const account = await cloudApiRef.me();
+      cloudAccount = account || null;
+      if (cloudRunner) {
+        try { cloudRunner.stop(); } catch { /* 略過 */ }
+        cloudRunner = null;
+      }
+      if (!cloudAccount) {
+        cloudSyncStatus = 'signed-out';
+        cloudSyncText = '尚未登入（目前進度只存在本機）';
+        cloudActions = [];
+        render();
+        return;
+      }
+      const learningStore = getLearningStore();
+      const baseline = createCloudBaseline();
+      cloudRunner = createCloudSyncRunner({
+        api: cloudApiRef,
+        store: learningStore,
+        baseline,
+        accountId: cloudAccount.accountId,
+        exportBackup: async () => {
+          const { portablePrefs } = await import('./learning-backup-view.js');
+          return learningStore.exportBackup({ prefs: portablePrefs() });
+        },
+      });
+      cloudRunner.subscribe((st) => {
+        const presented = presentSyncState(st);
+        cloudSyncStatus = st.status;
+        cloudSyncText = presented.text || '已連線';
+        cloudActions = presented.actions || [];
+        render();
+      });
+      void cloudRunner.start();
+    } catch {
+      cloudSyncStatus = 'error';
+      cloudSyncText = '暫時無法確認雲端狀態（本機學習不受影響）';
+      cloudActions = [];
+      render();
+    }
+  }
+
+  async function applyCloudSnapshotInWidget() {
+    if (!cloudRunner) return;
+    cloudNote = '正在下載並套用雲端紀錄…';
+    render();
+    try {
+      const [{ createRestoreController }, { loadPrefs, savePrefs, migratePrefs, PREFS_IMPORTED_EVENT }, { PORTABLE_STORES, REMINDER_KEY }] = await Promise.all([
+        import('../core/restore-controller.js'),
+        import('./prefs.js'),
+        import('../core/learning-snapshot.js'),
+      ]);
+      const learningStore = getLearningStore();
+      const { text, revision: cloudRevision } = await cloudRunner.downloadCloud();
+      const controller = createRestoreController({
+        readCurrent: async () => {
+          const { meta, rows } = await learningStore.read([...PORTABLE_STORES]);
+          return {
+            meta,
+            data: {
+              schemaVersion: 2,
+              timeZone: meta.timeZone,
+              stats: { schemaVersion: 1, byScope: rows.stats },
+              progress: { schemaVersion: 1, items: rows.progress },
+              learning: {
+                itemStates: rows.itemStates,
+                reviewEvents: rows.reviewEvents,
+                dailyPlans: rows.dailyPlans,
+                studySessions: rows.studySessions,
+                dailyLedger: rows.dailyLedger,
+                studyCalendar: rows.studyCalendar,
+                achievementUnlocks: rows.achievementUnlocks,
+              },
+              books: rows.books,
+              notes: rows.notes,
+              intents: rows.intents,
+              reminders: rows.reminders[REMINDER_KEY] ?? null,
+              prefs: loadPrefs(),
+            },
+          };
+        },
+        commitLearning: async (prepared) => {
+          const fresh = await learningStore.ready();
+          const committed = await learningStore.repository.restoreLearning({
+            operationId: newOperationId('widget-cloud', Date.now()),
+            epoch: fresh.dataEpoch,
+            expectedRevision: fresh.revision,
+            payload: prepared,
+          }, { reason: 'google' });
+          return committed;
+        },
+        savePreferences: (prefs) => {
+          const ok = savePrefs(migratePrefs(prefs));
+          if (ok) window.dispatchEvent(new Event(PREFS_IMPORTED_EVENT));
+          return ok;
+        },
+      });
+      await controller.preview(text);
+      const result = await controller.confirm({ learning: true, preferences: true });
+      if (result.learningSaved) {
+        learningStore.notifyRestored(result.committed);
+        await cloudRunner.recordCloudApplied({
+          revision: result.committed.revision,
+          dataEpoch: result.committed.dataEpoch,
+          cloudRevision,
+        });
+      }
+      cloudNote = '✓ 已套用雲端學習紀錄與待複習題庫。';
+      await reloadWordsIfNeeded();
+    } catch (err) {
+      try { await cloudRunner.cancelCloudApply(); } catch { /* 略過 */ }
+      cloudNote = `套用雲端紀錄失敗：${err?.message || '請稍後再試'}`;
+      render();
+    }
+  }
+
+  async function startDesktopFastLogin() {
+    if (!isCloudOrigin) return;
+    if (!desktop.desktop) {
+      const { cloudLoginHref } = await import('./cloud-view.js');
+      window.location.href = cloudLoginHref(window.location);
+      return;
+    }
+    stopAuthPolling();
+    cloudNote = '正在開啟系統瀏覽器進行快速登入…';
+    authPolling = true;
+    render();
+    try {
+      const res = await fetch('/api/auth/desktop/init', { method: 'POST', credentials: 'same-origin' });
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !data?.loginUrl || !data?.pollToken) {
+        throw new Error(data?.message || '無法發起快速登入');
+      }
+      await openDesktopAuthUrl(data.loginUrl);
+      cloudNote = '已開啟系統瀏覽器，請在瀏覽器中點「確認登入桌寵」…';
+      render();
+      const pollToken = data.pollToken;
+      const deadline = Date.now() + (Number(data.expiresIn) || 300) * 1000;
+      authPollTimer = window.setInterval(async () => {
+        if (!authPolling) return;
+        if (Date.now() > deadline) {
+          stopAuthPolling();
+          cloudNote = '快速登入已逾時（5 分鐘），請再試一次。';
+          render();
+          return;
+        }
+        try {
+          const r = await fetch('/api/auth/desktop/claim', {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ pollToken }),
+          });
+          const claim = await r.json().catch(() => null);
+          if (claim?.status === 'authenticated') {
+            stopAuthPolling();
+            cloudNote = `✓ 已成功登入 ${claim.email}，正在同步雲端題庫…`;
+            render();
+            await initCloudAccount();
+            await reloadWordsIfNeeded();
+          } else if (claim?.status === 'expired' || r.status === 403) {
+            stopAuthPolling();
+            cloudNote = r.status === 403
+              ? '此 Google 帳號尚未加入白名單，請先聯絡管理員開通。'
+              : '登入連結已過期，請重新點擊登入。';
+            render();
+          }
+        } catch {
+          /* 短暫網路波動時繼續下一次輪詢 */
+        }
+      }, 1500);
+    } catch (err) {
+      stopAuthPolling();
+      cloudNote = `快速登入失敗：${err?.message || err}`;
+      render();
+    }
+  }
+
+  function recordWidgetAnswerToMainStore(q, correct) {
+    if (!q?.item) return;
+    const sourceId = q.kind === 'words' ? q.item.id : q.item.baseId;
+    if (!sourceId) return;
+    const store = getLearningStore();
+    void store.recordQuizSession({
+      lang: 'ja',
+      source: q.kind === 'words' ? 'words' : 'kana',
+      session: { questions: [{ sourceId, ok: Boolean(correct) }] },
+      summary: { total: 1, correct: correct ? 1 : 0 },
+      operationId: newOperationId('widget'),
+    }).catch(() => {
+      /* 本機資料庫未就緒或受限時不干擾作答流程 */
+    });
+  }
 
   if (desktop.desktop) {
     document.documentElement.classList.add('is-desktop-widget');
@@ -164,7 +400,7 @@ export async function mountWidget(root) {
   }
 
   function say(text) {
-    if (state.muted || !text || !speechSupported()) return;
+    if (state.muted || !text) return;
     try {
       speak(text, 'ja');
     } catch {
@@ -260,18 +496,30 @@ export async function mountWidget(root) {
     return { latestLabel: latestGroup?.label || latestUnlockedKey, next, stats };
   }
 
+  function renderResizeHandles() {
+    if (!desktop.desktop) return '';
+    return ['n', 's', 'e', 'w', 'nw', 'ne', 'sw', 'se']
+      .map((dir) => `<div class="w-resize w-resize-${dir}" data-resize="${dir}" aria-hidden="true"></div>`)
+      .join('');
+  }
+
   function renderPetView() {
     const item = currentReadItem();
     const isWord = state.content === 'words';
     const glyph = isWord ? (item?.target || '單字') : (item?.glyph || 'あ');
-    const sub = isWord ? (item?.zh || '載入中…') : (item?.romaji || 'a');
+    const reading = isWord
+      ? (item?.reading && item.reading !== item.target ? item.reading : '')
+      : (item?.pairGlyph ? `${item.pairGlyph} · ${item.romaji}` : (item?.romaji || 'a'));
+    const sub = isWord ? (item?.zh || '載入中…') : '';
     const badge = isWord ? (item?.isDue ? '待複習' : 'N5') : (state.muted ? '靜音' : '50音');
     return `
       <div class="w-pet" data-drag-handle>
+        ${renderResizeHandles()}
         <span class="w-pet-badge">${esc(badge)}</span>
         <button type="button" class="w-pet-expand" data-action="to-mini" title="展開學習與設定" aria-label="展開學習與設定">⤢</button>
         <div class="w-pet-glyph${isWord ? ' is-word' : ''}">${esc(glyph)}</div>
-        <div class="w-pet-sub">${esc(sub)}</div>
+        ${reading ? `<div class="w-pet-reading">${esc(reading)}</div>` : ''}
+        ${sub ? `<div class="w-pet-sub">${esc(sub)}</div>` : ''}
         <div class="w-pet-actions">
           <button type="button" class="w-pet-mini-btn" data-action="speak-current" title="發音" aria-label="發音">${state.muted ? '🔇' : '🔊'}</button>
           <button type="button" class="w-pet-mini-btn" data-action="pet-next" title="下一個" aria-label="下一個">→</button>
@@ -402,14 +650,50 @@ export async function mountWidget(root) {
       </div>`;
   }
 
+  function renderCloudGroup() {
+    if (!isCloudOrigin) return '';
+    const hasCloudPull = cloudActions.includes('cloud');
+    const hasLocalPush = cloudActions.includes('local');
+    return `
+      <div class="w-set-group">
+        <div class="w-set-title">Google 雲端帳號與進度同步</div>
+        <div class="w-update-box">
+          ${cloudAccount
+            ? `<div class="w-cloud-email">${esc(cloudAccount.email)}</div>
+               <div class="w-cloud-badge" data-widget-cloud-status>${esc(cloudSyncText)}</div>`
+            : `<div data-widget-cloud-status>${esc(cloudSyncText)}</div>`}
+          ${cloudNote ? `<div class="w-shortcut-hint" role="status">${esc(cloudNote)}</div>` : ''}
+          <div class="w-update-actions">
+            ${!cloudAccount && !authPolling
+              ? `<button type="button" class="w-action-btn primary" data-action="desktop-fast-login">${desktop.desktop ? '用瀏覽器快速登入 Google' : '登入 Google 同步'}</button>`
+              : ''}
+            ${authPolling
+              ? '<button type="button" class="w-action-btn" data-action="cancel-fast-login">取消登入</button>'
+              : ''}
+            ${cloudAccount
+              ? '<button type="button" class="w-action-btn" data-action="cloud-sync-now">立即同步</button>'
+              : ''}
+            ${cloudAccount && hasCloudPull
+              ? '<button type="button" class="w-action-btn primary" data-action="cloud-use-remote">套用雲端紀錄</button>'
+              : ''}
+            ${cloudAccount && hasLocalPush
+              ? '<button type="button" class="w-action-btn" data-action="cloud-use-local">以本機更新雲端</button>'
+              : ''}
+          </div>
+        </div>
+      </div>`;
+  }
+
   function renderSettingsDrawer() {
     const pct = Math.round(state.idleOpacity * 100);
     return `
       <section class="w-drawer" ${settingsOpen ? '' : 'hidden'} aria-label="桌寵設定">
         <div class="w-drawer-head" data-drag-handle title="拖曳可移動視窗">
-          <h2>桌寵與更新設定</h2>
+          <h2>簡易模式與更新設定</h2>
           <button type="button" class="w-icon-btn" data-action="close-settings" aria-label="關閉設定">✕</button>
         </div>
+
+        ${renderCloudGroup()}
 
         <div class="w-set-group">
           <div class="w-set-title">視窗角落與大小</div>
@@ -420,7 +704,7 @@ export async function mountWidget(root) {
             <button type="button" data-snap="br">↘ 右下</button>
           </div>
           <div class="w-row">
-            <button type="button" class="w-action-btn" data-action="to-pet">縮成桌寵</button>
+            <button type="button" class="w-action-btn" data-action="to-pet">簡易模式</button>
             <button type="button" class="w-action-btn" data-action="to-full">展開完整站</button>
             ${desktop.desktop ? '<button type="button" class="w-action-btn" data-action="hide-window">隱藏</button>' : ''}
           </div>
@@ -428,7 +712,7 @@ export async function mountWidget(root) {
         </div>
 
         <div class="w-set-group">
-          <div class="w-set-title">桌寵顯示與輪播</div>
+          <div class="w-set-title">簡易模式顯示與輪播</div>
           <label class="w-row">
             <span>移開自動淡化</span>
             <input type="checkbox" data-setting="fadeOnLeave" ${state.fadeOnLeave ? 'checked' : ''}>
@@ -437,9 +721,9 @@ export async function mountWidget(root) {
             <span data-opacity-label>待機透明度 ${pct}%</span>
             <input type="range" min="0" max="100" step="5" value="${pct}" data-setting="idleOpacity">
           </label>
-          <div class="w-setting-note" data-opacity-note>${pct === 0 ? '移開滑鼠時完全隱形（0%），滑鼠移回角落或按快捷鍵即刻顯示。' : '滑鼠移開時淡化為此透明度，移入立即恢復清晰。'}</div>
+          <div class="w-setting-note" data-opacity-note>${pct === 0 ? '移開滑鼠時完全隱形（0%），滑鼠移回角落或按快捷鍵即刻顯示。' : '滑鼠移開時淡化為此透明度，移入立即恢復清晰。簡易模式可拉邊框放大。'}</div>
           <label class="w-row">
-            <span>桌寵自動輪播</span>
+            <span>簡易模式自動輪播</span>
             <select data-setting="cycleSeconds">
               ${WIDGET_CYCLE_OPTIONS.map((sec) => `<option value="${sec}" ${state.cycleSeconds === sec ? 'selected' : ''}>${sec === 0 ? '關閉' : `每 ${sec} 秒`}</option>`).join('')}
             </select>
@@ -497,7 +781,7 @@ export async function mountWidget(root) {
         <div class="w-tools">
           <button type="button" class="w-icon-btn${state.muted ? ' is-muted' : ''}" data-action="toggle-mute" title="${state.muted ? '解除靜音' : '靜音'}" aria-label="靜音開關">${state.muted ? '🔇' : '🔊'}</button>
           ${desktop.desktop ? `<button type="button" class="w-icon-btn" data-action="toggle-pin" aria-pressed="${desktop.alwaysOnTop}" title="永遠置頂" aria-label="永遠置頂">📌</button>` : ''}
-          <button type="button" class="w-icon-btn" data-action="to-pet" title="縮成桌寵大小" aria-label="縮成桌寵大小">▾</button>
+          <button type="button" class="w-icon-btn" data-action="to-pet" title="切換簡易模式（可拉大小）" aria-label="切換簡易模式">▾</button>
           <button type="button" class="w-icon-btn" data-action="to-full" title="展開完整網站" aria-label="展開完整網站">↗</button>
           <button type="button" class="w-icon-btn" data-action="open-settings" title="設定與檢查更新" aria-label="設定與檢查更新">⚙</button>
         </div>
@@ -549,9 +833,15 @@ export async function mountWidget(root) {
     }
   }
 
-  /* ── 拖曳無邊框視窗（桌面外殼專用，採 4px 移動門檻避免吃掉點擊與雙擊展開） ── */
+  /* ── 拖曳無邊框視窗與簡易模式八方向手動縮放（桌面外殼專用） ── */
   root.addEventListener('mousedown', (event) => {
     if (!desktop.desktop || event.button !== 0) return;
+    const resizeEl = event.target.closest('[data-resize]');
+    if (resizeEl && state.viewMode === 'pet') {
+      event.preventDefault();
+      void startDesktopResize(resizeEl.dataset.resize).catch(() => {});
+      return;
+    }
     if (event.target.closest('button, input, select, a, label')) return;
     if (!event.target.closest('[data-drag-handle]')) return;
     const startX = event.clientX;
@@ -653,6 +943,7 @@ export async function mountWidget(root) {
       const nextProgress = recordWidgetAnswer(state.progress, currentQuestion.item.id, choice.correct);
       state = normalizeWidgetState({ ...state, progress: nextProgress });
       saveState(state);
+      recordWidgetAnswerToMainStore(currentQuestion, choice.correct);
       say(currentQuestion.speakText);
       render();
       if (choice.correct && state.autoAdvance) {
@@ -800,6 +1091,26 @@ export async function mountWidget(root) {
         };
         render();
       }
+    } else if (action === 'desktop-fast-login') {
+      await startDesktopFastLogin();
+    } else if (action === 'cancel-fast-login') {
+      stopAuthPolling();
+      cloudNote = '已取消快速登入。';
+      render();
+    } else if (action === 'cloud-sync-now') {
+      cloudNote = '';
+      if (cloudRunner) void cloudRunner.retry();
+      else await initCloudAccount();
+    } else if (action === 'cloud-use-remote') {
+      await applyCloudSnapshotInWidget();
+    } else if (action === 'cloud-use-local') {
+      if (cloudRunner) {
+        cloudNote = '正在以本機紀錄更新雲端…';
+        render();
+        await cloudRunner.resolveConflict('local');
+        cloudNote = '✓ 已更新雲端紀錄。';
+        render();
+      }
     } else if (action === 'open-releases') {
       await openDesktopReleasePage();
     }
@@ -929,4 +1240,5 @@ export async function mountWidget(root) {
   }
   restartCycleTimer();
   render();
+  void initCloudAccount();
 }
