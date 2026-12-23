@@ -104,6 +104,9 @@ export async function mountWidget(root) {
   let recordingShortcut = false;
   let shortcutMsg = '';
   let settingMsg = '';
+  let suppressDragClick = false;
+  let miniHealTimer = null;
+  let lastMiniHealAt = 0;
   const isCloudOrigin = cloudMode(window.location.origin, CLOUD_CONFIG) === 'cloud';
   let cloudAccount = null;
   let cloudSyncStatus = isCloudOrigin ? 'checking' : 'local';
@@ -852,7 +855,7 @@ export async function mountWidget(root) {
         </div>
       </header>
 
-      <div class="w-subbar">
+      <div class="w-subbar" data-drag-handle title="拖曳空白處可移動視窗">
         <div class="w-tabs" role="tablist">
           <button type="button" class="w-tab" role="tab" data-tab="read" aria-selected="${state.tab === 'read'}">閱讀卡</button>
           <button type="button" class="w-tab" role="tab" data-tab="quiz" aria-selected="${state.tab === 'quiz'}">選擇題</button>
@@ -900,10 +903,12 @@ export async function mountWidget(root) {
 
   /* ── 拖曳無邊框視窗與簡易模式八方向手動縮放（桌面外殼專用） ── */
   root.addEventListener('mousedown', (event) => {
+    suppressDragClick = false;
     if (!desktop.desktop || event.button !== 0) return;
     const resizeEl = event.target.closest('[data-resize]');
     if (resizeEl && state.viewMode === 'pet') {
       event.preventDefault();
+      suppressDragClick = true;
       void startDesktopResize(resizeEl.dataset.resize).catch(() => {});
       return;
     }
@@ -923,6 +928,7 @@ export async function mountWidget(root) {
       }
       if (Math.hypot(moveEvent.clientX - startX, moveEvent.clientY - startY) >= 4) {
         cleanup();
+        suppressDragClick = true;
         void startDesktopDrag().catch(() => {});
       }
     };
@@ -930,6 +936,24 @@ export async function mountWidget(root) {
     window.addEventListener('mouseup', cleanup);
     window.addEventListener('blur', cleanup);
   });
+
+  /* 桌面迷你模式若因系統拖曳／跨螢幕 DPI 意外被壓縮過小，自動還原回正常 288×366 尺寸 */
+  if (desktop.desktop) {
+    window.addEventListener('resize', () => {
+      if (state.viewMode !== 'mini') return;
+      if (window.innerWidth >= 240 && window.innerHeight >= 300) return;
+      if (miniHealTimer) window.clearTimeout(miniHealTimer);
+      miniHealTimer = window.setTimeout(() => {
+        miniHealTimer = null;
+        if (state.viewMode !== 'mini') return;
+        if (window.innerWidth >= 240 && window.innerHeight >= 300) return;
+        const now = Date.now();
+        if (now - lastMiniHealAt < 600) return;
+        lastMiniHealAt = now;
+        void setDesktopMode('mini').catch(() => {});
+      }, 150);
+    });
+  }
 
   /* 桌寵模式雙擊任意空白處立即展開回迷你學習與設定介面 */
   root.addEventListener('dblclick', (event) => {
@@ -958,6 +982,12 @@ export async function mountWidget(root) {
 
   /* ── 統一事件委派 ── */
   root.addEventListener('click', async (event) => {
+    if (suppressDragClick) {
+      suppressDragClick = false;
+      event.preventDefault();
+      event.stopPropagation();
+      return;
+    }
     const target = event.target.closest('button, [data-action]');
     if (!target) return;
 

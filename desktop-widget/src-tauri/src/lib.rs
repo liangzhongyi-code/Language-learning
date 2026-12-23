@@ -4,7 +4,8 @@ use serde::Serialize;
 use state::{
     allowed_auth_start_url, allowed_widget_url, clamp_full_size, clamp_pet_size,
     clamp_to_work_area, corner_position, is_valid_shortcut, load_prefs, save_prefs, WidgetMode,
-    WidgetPrefs, PET_MIN_SIZE, RELEASE_PAGE_URL, REMOTE_HOME_URL, REMOTE_WIDGET_URL,
+    WidgetPrefs, FULL_MIN_HEIGHT, FULL_MIN_WIDTH, PET_MAX_SIZE, PET_MIN_SIZE, RELEASE_PAGE_URL,
+    REMOTE_HOME_URL, REMOTE_WIDGET_URL,
 };
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -139,18 +140,77 @@ fn snap_window_to_corner(window: &WebviewWindow, corner: &str) -> Result<(), Str
     Ok(())
 }
 
+fn mode_size_bounds(mode: WidgetMode) -> (Option<LogicalSize<f64>>, Option<LogicalSize<f64>>) {
+    match mode {
+        WidgetMode::Pet => (
+            Some(LogicalSize::new(PET_MIN_SIZE, PET_MIN_SIZE)),
+            Some(LogicalSize::new(PET_MAX_SIZE, PET_MAX_SIZE)),
+        ),
+        WidgetMode::Mini => {
+            let (mw, mh) = WidgetMode::Mini.logical_size();
+            (Some(LogicalSize::new(mw, mh)), Some(LogicalSize::new(mw, mh)))
+        }
+        WidgetMode::Full => (Some(LogicalSize::new(FULL_MIN_WIDTH, FULL_MIN_HEIGHT)), None),
+    }
+}
+
+fn clear_size_bounds(window: &WebviewWindow) {
+    let _ = window.set_min_size(None::<LogicalSize<f64>>);
+    let _ = window.set_max_size(None::<LogicalSize<f64>>);
+}
+
+fn apply_size_bounds(window: &WebviewWindow, mode: WidgetMode) {
+    let (min_sz, max_sz) = mode_size_bounds(mode);
+    let _ = window.set_min_size(min_sz);
+    let _ = window.set_max_size(max_sz);
+}
+
+fn ensure_mini_size(app: &AppHandle, window: &WebviewWindow) {
+    let state = app.state::<ManagedState>();
+    let is_mini = state
+        .current_mode
+        .lock()
+        .map(|m| *m == WidgetMode::Mini)
+        .unwrap_or(false);
+    if !is_mini
+        || state.programmatic_resize.load(Ordering::SeqCst)
+        || window.is_minimized().unwrap_or(false)
+        || !window.is_visible().unwrap_or(true)
+    {
+        return;
+    }
+    let Ok(inner) = window.inner_size() else {
+        return;
+    };
+    if inner.width == 0 || inner.height == 0 {
+        return;
+    }
+    let scale = window.scale_factor().unwrap_or(1.0);
+    let lw = (inner.width as f64) / scale;
+    let lh = (inner.height as f64) / scale;
+    let (mw, mh) = WidgetMode::Mini.logical_size();
+    if (lw - mw).abs() > 2.0 || (lh - mh).abs() > 2.0 {
+        state.programmatic_resize.store(true, Ordering::SeqCst);
+        clear_size_bounds(window);
+        let _ = window.set_resizable(false);
+        let _ = window.set_maximizable(false);
+        let _ = window.set_size(LogicalSize::new(mw, mh));
+        apply_size_bounds(window, WidgetMode::Mini);
+        state.programmatic_resize.store(false, Ordering::SeqCst);
+    }
+}
+
 fn apply_frameless_style(window: &WebviewWindow, mode: WidgetMode) {
     let is_full = mode == WidgetMode::Full;
     let is_pet = mode == WidgetMode::Pet;
     let _ = window.set_decorations(is_full);
     let _ = window.set_shadow(is_full);
     let _ = window.set_resizable(is_full || is_pet);
+    let _ = window.set_maximizable(is_full);
     let _ = window.set_skip_taskbar(!is_full);
     if is_full {
-        let _ = window.set_min_size(Some(LogicalSize::new(360.0, 480.0)));
         let _ = window.set_background_color(Some(Color(15, 17, 21, 255)));
     } else {
-        let _ = window.set_min_size(Some(LogicalSize::new(PET_MIN_SIZE, PET_MIN_SIZE)));
         let _ = window.set_background_color(Some(Color(0, 0, 0, 0)));
     }
 }
@@ -246,23 +306,25 @@ fn apply_mode(app: &AppHandle, window: &WebviewWindow, mode: WidgetMode) -> Resu
     let is_full = mode == WidgetMode::Full;
     let prev_is_full = prev_mode == WidgetMode::Full;
 
-    // 先更新模式並開啟程式縮放保護，避免 Windows 同步觸發 WindowEvent::Resized 覆寫原模式記憶尺寸
+    // 先更新模式、解除舊模式尺寸鎖並開啟程式縮放保護，避免被舊 min/max 卡住或誤寫原模式尺寸
     state.programmatic_resize.store(true, Ordering::SeqCst);
     if let Ok(mut cm) = state.current_mode.lock() {
         *cm = mode;
     }
+    clear_size_bounds(window);
 
     if prev_is_full != is_full {
         apply_frameless_style(window, mode);
     } else if !is_full {
         let _ = window.set_resizable(mode == WidgetMode::Pet);
-        let _ = window.set_min_size(Some(LogicalSize::new(PET_MIN_SIZE, PET_MIN_SIZE)));
+        let _ = window.set_maximizable(false);
         let _ = window.set_shadow(false);
         let _ = window.set_background_color(Some(Color(0, 0, 0, 0)));
     }
     let size_res = window
         .set_size(LogicalSize::new(w, h))
         .map_err(|e| e.to_string());
+    apply_size_bounds(window, mode);
 
     if size_res.is_ok() {
         if is_full {
@@ -430,8 +492,9 @@ fn widget_hide(app: AppHandle, window: WebviewWindow) -> Result<(), String> {
 }
 
 #[tauri::command]
-fn widget_start_drag(window: WebviewWindow) -> Result<(), String> {
+fn widget_start_drag(app: AppHandle, window: WebviewWindow) -> Result<(), String> {
     ensure_trusted_caller(&window)?;
+    ensure_mini_size(&app, &window);
     window.start_dragging().map_err(|e| e.to_string())
 }
 
@@ -808,6 +871,7 @@ pub fn run() {
                 })
                 .build()?;
 
+            clear_size_bounds(&window);
             apply_frameless_style(&window, initial_mode);
             let (w, h) = match initial_mode {
                 WidgetMode::Pet => initial_prefs.pet_size(),
@@ -815,6 +879,7 @@ pub fn run() {
                 WidgetMode::Mini => initial_mode.logical_size(),
             };
             let _ = window.set_size(LogicalSize::new(w, h));
+            apply_size_bounds(&window, initial_mode);
             let _ = window.set_always_on_top(initial_prefs.always_on_top);
 
             // 還原上次位置或貼齊右下角（先比對多螢幕清單找到上次所在螢幕，避免被拉回主螢幕）
@@ -912,6 +977,19 @@ pub fn run() {
                         .map(|m| *m)
                         .unwrap_or(WidgetMode::Mini);
                     if mode == WidgetMode::Mini {
+                        let (mw, mh) = WidgetMode::Mini.logical_size();
+                        let scale = win_for_event.scale_factor().unwrap_or(1.0);
+                        let lw = (size.width as f64) / scale;
+                        let lh = (size.height as f64) / scale;
+                        if (lw - mw).abs() > 2.0 || (lh - mh).abs() > 2.0 {
+                            state.programmatic_resize.store(true, Ordering::SeqCst);
+                            clear_size_bounds(&win_for_event);
+                            let _ = win_for_event.set_resizable(false);
+                            let _ = win_for_event.set_maximizable(false);
+                            let _ = win_for_event.set_size(LogicalSize::new(mw, mh));
+                            apply_size_bounds(&win_for_event, WidgetMode::Mini);
+                            state.programmatic_resize.store(false, Ordering::SeqCst);
+                        }
                         return;
                     }
                     if mode == WidgetMode::Full && win_for_event.is_maximized().unwrap_or(false) {
@@ -1059,5 +1137,20 @@ mod acl_tests {
                 .is_ok(),
             "F24 應可被 Tauri GlobalShortcut 解析"
         );
+    }
+
+    #[test]
+    fn mini_mode_locks_size_bounds_to_prevent_drag_collapse() {
+        let (mini_min, mini_max) = super::mode_size_bounds(super::WidgetMode::Mini);
+        assert_eq!(mini_min, Some(tauri::LogicalSize::new(288.0, 366.0)));
+        assert_eq!(mini_max, Some(tauri::LogicalSize::new(288.0, 366.0)));
+
+        let (pet_min, pet_max) = super::mode_size_bounds(super::WidgetMode::Pet);
+        assert_eq!(pet_min, Some(tauri::LogicalSize::new(96.0, 96.0)));
+        assert_eq!(pet_max, Some(tauri::LogicalSize::new(640.0, 640.0)));
+
+        let (full_min, full_max) = super::mode_size_bounds(super::WidgetMode::Full);
+        assert_eq!(full_min, Some(tauri::LogicalSize::new(360.0, 480.0)));
+        assert_eq!(full_max, None);
     }
 }

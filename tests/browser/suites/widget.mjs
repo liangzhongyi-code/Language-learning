@@ -161,6 +161,13 @@ export async function run({ page, origin }) {
   await page.mouse.move(topbarBox.x + 132, topbarBox.y + 18);
   await page.mouse.up();
 
+  /* 模擬桌面迷你態異常被壓縮至 103×109 時應自動呼叫 widget_set_mode('mini') 恢復 */
+  await page.setViewportSize({ width: 103, height: 109 });
+  await page.waitForFunction(() => (
+    (window.__MOCK_CALLS__ || []).some((c) => c.cmd === 'widget_set_mode' && c.args?.mode === 'mini')
+  ));
+  await page.setViewportSize({ width: 288, height: 366 });
+
   /* 設定抽屜全部桌面控制項測試 */
   await page.locator('[data-action="open-settings"]').click();
   await page.waitForSelector('.w-drawer:not([hidden])');
