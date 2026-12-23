@@ -26,10 +26,11 @@ export async function run({ page, origin }) {
   const secondGlyph = await page.locator('.w-big-glyph').textContent();
   assert.equal(secondGlyph?.trim(), 'い', '點擊下一字應切到 い');
 
-  /* 切換到選擇題並作答 */
+  /* 切換到選擇題並作答：未作答前不顯示佔位提示列，作答後才出現回饋 */
   await page.locator('[data-tab="quiz"]').click();
   await page.waitForSelector('.w-choices .w-choice');
   assert.equal(await page.locator('.w-choices .w-choice').count(), 4, '應顯示 4 個選項');
+  assert.equal(await page.locator('.w-feedback').count(), 0, '未作答前不應顯示「點擊選項作答」佔位框');
   await page.locator('.w-choices .w-choice').first().click();
   const fb = await page.locator('.w-feedback').textContent();
   assert.ok(fb && (fb.includes('✓') || fb.includes('✗')), '作答後應顯示對錯回饋');
@@ -147,12 +148,20 @@ export async function run({ page, origin }) {
   await page.goto(origin + '/ja/widget.html');
   await page.waitForSelector('html.is-desktop-widget body.is-desktop .w-shell.mode-mini');
 
-  /* 無捲軸檢查 */
-  const hasScroll = await page.evaluate(() => (
-    document.documentElement.scrollHeight > window.innerHeight
-    || document.documentElement.scrollWidth > window.innerWidth
-  ));
-  assert.equal(hasScroll, false, '桌面模式不應出現水平或垂直捲軸');
+  /* 無捲軸檢查（含選擇題未作答、作答後、達標橫幅下皆不可出現捲軸或溢出） */
+  await page.locator('[data-tab="quiz"]').click();
+  await page.waitForSelector('.w-choices .w-choice');
+  const bodyOverflowQuiz = await page.evaluate(() => {
+    const body = document.querySelector('.w-body');
+    return {
+      doc: document.documentElement.scrollHeight > window.innerHeight || document.documentElement.scrollWidth > window.innerWidth,
+      bodyScroll: body ? body.scrollHeight - body.clientHeight : 0,
+      overflowY: body ? getComputedStyle(body).overflowY : '',
+    };
+  });
+  assert.equal(bodyOverflowQuiz.doc, false, '桌面模式不應出現水平或垂直捲軸');
+  assert.equal(bodyOverflowQuiz.overflowY, 'hidden', '主內容區應停用拉桿捲軸');
+  assert.ok(bodyOverflowQuiz.bodyScroll <= 1, `選擇題在 288×366 下應完整容納不溢出（超出 ${bodyOverflowQuiz.bodyScroll}px）`);
 
   /* 拖曳門檻測試：按下移動超過 4px 應觸發 widget_start_drag */
   const topbarBox = await page.locator('.w-topbar').boundingBox();

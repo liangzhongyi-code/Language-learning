@@ -686,12 +686,13 @@ export async function mountWidget(root) {
     const progressHint = st
       ? `進度 ${st.practiced}/${st.total} · 正確率 ${st.accuracy}%`
       : (q.item.isDue ? `待複習 · ${q.item.levelLabel}` : `${q.item.levelLabel} 單字四選一`);
-    const feedbackCls = answered ? (answered.correct ? 'w-feedback ok' : 'w-feedback bad') : 'w-feedback';
+    const feedbackCls = answered ? (answered.correct ? 'w-feedback ok' : 'w-feedback bad') : '';
     const feedbackText = answered
       ? (answered.correct
         ? (isWord ? `✓ ${q.item.target} = ${q.item.zh}` : `✓ ${q.item.glyph}（${q.item.romaji}）· ${q.item.exampleWord} ${q.item.exampleZh}`)
         : `✗ 正解：${q.answerLabel}${isWord ? '' : `（${q.item.hiragana}/${q.item.katakana}）`}`)
-      : (q.mode === 'audio-to-glyph' ? '點上方再聽一次發音' : '點擊選項作答');
+      : '';
+    const subReading = q.reading || (!answered && q.mode === 'audio-to-glyph' ? '點一下再聽一次' : '');
 
     return `
       <div class="w-quiz-head">
@@ -700,7 +701,7 @@ export async function mountWidget(root) {
       </div>
       <button type="button" class="w-quiz-prompt" data-action="speak-quiz" title="點擊聽發音">
         <span class="w-quiz-main${isWord ? ' is-word' : ''}">${esc(q.prompt)}</span>
-        ${q.reading ? `<span class="w-quiz-reading">${esc(q.reading)}</span>` : ''}
+        ${subReading ? `<span class="w-quiz-reading">${esc(subReading)}</span>` : ''}
       </button>
       <div class="w-choices">
         ${q.choices.map((c, idx) => {
@@ -712,10 +713,10 @@ export async function mountWidget(root) {
           return `<button type="button" class="${cls}" data-choice-idx="${idx}" ${answered ? 'disabled' : ''}>${esc(c.label)}</button>`;
         }).join('')}
       </div>
-      <div class="${feedbackCls}" role="status" aria-live="polite">
-        <span>${esc(feedbackText)}</span>
-        ${answered ? '<button type="button" data-action="quiz-next">下一題 →</button>' : ''}
-      </div>`;
+      ${answered ? `<div class="${feedbackCls}" role="status" aria-live="polite">
+        <span class="w-feedback-text">${esc(feedbackText)}</span>
+        <button type="button" data-action="quiz-next">下一題 →</button>
+      </div>` : ''}`;
   }
 
   function renderCloudGroup() {

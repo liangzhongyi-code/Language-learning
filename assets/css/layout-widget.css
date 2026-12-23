@@ -84,8 +84,8 @@ body[data-page='widget'].is-desktop .w-web-bar {
   position: relative;
   display: flex;
   flex-direction: column;
-  width: 280px;
-  height: 356px;
+  width: 288px;
+  min-height: 366px;
   background: var(--surface);
   color: var(--text);
   border: var(--border-w-strong) solid var(--border-strong);
@@ -540,15 +540,15 @@ body[data-page='widget'].is-desktop .w-shell.mode-pet {
   cursor: pointer;
 }
 
-/* ── 主內容區（閱讀卡 / 四選一） ── */
+/* ── 主內容區（閱讀卡 / 四選一）：無捲軸，彈性自適應高度 ── */
 .w-body {
   flex: 1;
   min-height: 0;
   display: flex;
   flex-direction: column;
   padding: 4px 8px 8px;
-  gap: 6px;
-  overflow-y: auto;
+  gap: 5px;
+  overflow: hidden;
 }
 
 .w-read-card {
@@ -679,6 +679,7 @@ body[data-page='widget'].is-desktop .w-shell.mode-pet {
   gap: 4px;
   font-size: 11px;
   color: var(--dim);
+  flex-shrink: 0;
 }
 
 .w-quiz-mode-btn {
@@ -694,12 +695,13 @@ body[data-page='widget'].is-desktop .w-shell.mode-pet {
 }
 
 .w-quiz-prompt {
+  flex: 1;
+  min-height: 52px;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  padding: 8px 8px;
-  min-height: 76px;
+  padding: 6px 8px;
   background: var(--surface-2);
   border: var(--border-w) solid var(--border-strong);
   border-radius: var(--radius-md);
@@ -708,19 +710,19 @@ body[data-page='widget'].is-desktop .w-shell.mode-pet {
 }
 
 .w-quiz-main {
-  font-size: 40px;
-  line-height: 1.1;
+  font-size: clamp(30px, 9.5vh, 42px);
+  line-height: 1.08;
   font-weight: 800;
   color: var(--ink);
 }
 
 .w-quiz-main.is-word {
-  font-size: 23px;
-  line-height: 1.25;
+  font-size: clamp(18px, 6vh, 23px);
+  line-height: 1.22;
 }
 
 .w-quiz-reading {
-  font-size: 12px;
+  font-size: 11.5px;
   font-weight: 700;
   color: var(--dim);
 }
@@ -728,12 +730,13 @@ body[data-page='widget'].is-desktop .w-shell.mode-pet {
 .w-choices {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 6px;
+  gap: 5px;
+  flex-shrink: 0;
 }
 
 .w-choice {
-  min-height: 40px;
-  padding: 6px 6px;
+  min-height: 36px;
+  padding: 5px 6px;
   border-radius: var(--radius-sm);
   border: var(--border-w) solid var(--border-strong);
   background: var(--surface-2);
@@ -747,7 +750,7 @@ body[data-page='widget'].is-desktop .w-shell.mode-pet {
 }
 
 .w-choice.is-word {
-  font-size: 12.5px;
+  font-size: 12px;
   font-weight: 700;
 }
 
@@ -772,14 +775,22 @@ body[data-page='widget'].is-desktop .w-shell.mode-pet {
   align-items: center;
   justify-content: space-between;
   gap: 6px;
-  min-height: 28px;
-  padding: 4px 8px;
+  min-height: 26px;
+  padding: 3px 8px;
   border-radius: var(--radius-sm);
   background: var(--surface-2);
   border: var(--border-w) solid var(--border);
-  font-size: 11.5px;
+  font-size: 11px;
   font-weight: 700;
   color: var(--dim);
+  flex-shrink: 0;
+}
+
+.w-feedback-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .w-feedback.ok {
@@ -793,6 +804,8 @@ body[data-page='widget'].is-desktop .w-shell.mode-pet {
 }
 
 .w-feedback button {
+  flex-shrink: 0;
+  white-space: nowrap;
   border: 0;
   background: var(--accent);
   color: var(--accent-ink);
@@ -815,6 +828,11 @@ body[data-page='widget'].is-desktop .w-shell.mode-pet {
   padding: 8px 10px 10px;
   gap: 8px;
   overflow-y: auto;
+  scrollbar-width: none;
+}
+
+.w-drawer::-webkit-scrollbar {
+  display: none;
 }
 
 .w-drawer[hidden] {

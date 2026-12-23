@@ -86,6 +86,7 @@
 | 2026-12-23 | [010 修正簡易模式與完整視窗縮放尺寸記憶及多螢幕還原（v0.1.7）](2026-12-23-010-widget-persist-resize-v017.md) | 修復／Windows 桌面外殼 | 已驗證並發布 GitHub Release `desktop-widget-v0.1.7`；未合併 main |
 | 2026-12-23 | [011 移除專案內舊版 App LOGO 並全面統一為網站 LOGO](2026-12-23-011-remove-old-app-logo-icons.md) | 資源／圖示統一，不影響執行行為 | 已驗證並推送 `feature/add-cloud-sync`；未合併 main |
 | 2026-12-23 | [012 修正迷你學習模式拖曳時視窗縮成一球（v0.1.8）](2026-12-23-012-widget-mini-drag-size-lock-v018.md) | 修復／Windows 桌面外殼／前端互動防護 | 已部署 Workers 與 GitHub Release `desktop-widget-v0.1.8`；未合併 main |
+| 2026-12-23 | [013 移除桌寵選擇題「點擊選項作答」佔位框與主內容區捲軸拉桿](2026-12-23-013-widget-remove-hint-and-scrollbar.md) | 畫面／互動精簡（純網頁即時生效） | 已驗證並部署 Workers；未合併 main |
 
 每新增一筆就追加一列；修復或反轉舊邏輯，也要連回原紀錄。相同日期以三碼流水號區分，不重複使用檔名。
 
