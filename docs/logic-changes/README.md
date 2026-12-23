@@ -80,6 +80,7 @@
 | 2026-12-23 | [004 同步 Windows 桌寵圖示為網頁版 LOGO（v0.1.3）](2026-12-23-004-widget-logo-sync.md) | 資源／圖示同步，不影響執行行為 | Windows v0.1.3 安裝包已於本機簽章重建；未合併 main |
 | 2026-12-23 | [005 桌寵支援 F13–F24、展開改箭頭、即時快取與發布 GitHub Release（v0.1.4）](2026-12-23-005-widget-f13-arrow-release.md) | 互動／快捷鍵／快取／自動更新發布 | 已發布 Workers（Version b4b100c5）與 GitHub Release `desktop-widget-v0.1.4`；未合併 main |
 | 2026-12-23 | [006 桌寵設定抽屜重繪時保留捲動位置](2026-12-23-006-widget-preserve-scroll.md) | 畫面互動修復 | 已驗證並發布 Workers（無須重裝 `.exe`）；未合併 main |
+| 2026-12-23 | [007 桌寵啟動強制清舊快取、移除底部展開鈕與強化 F13 偵測（v0.1.5）](2026-12-23-007-widget-cache-flush-pet-clean-f13.md) | 修復／快取刷新／畫面精簡／快捷鍵 | 已發布 Workers 與 GitHub Release `desktop-widget-v0.1.5`；未合併 main |
 
 每新增一筆就追加一列；修復或反轉舊邏輯，也要連回原紀錄。相同日期以三碼流水號區分，不重複使用檔名。
 

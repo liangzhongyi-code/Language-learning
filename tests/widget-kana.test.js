@@ -142,6 +142,10 @@ test('自訂快捷鍵錄製支援任意合法組合鍵與注音環境下的 even
     { ok: true, shortcut: 'F13' },
   );
   assert.deepEqual(
+    formatShortcutFromKeyEvent({ code: '', key: 'Unidentified', keyCode: 124, ctrlKey: false, altKey: false, shiftKey: false, metaKey: false }),
+    { ok: true, shortcut: 'F13' },
+  );
+  assert.deepEqual(
     formatShortcutFromKeyEvent({ code: 'F24', key: 'F24', ctrlKey: true, altKey: false, shiftKey: false, metaKey: false }),
     { ok: true, shortcut: 'Ctrl+F24' },
   );

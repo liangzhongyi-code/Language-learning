@@ -79,6 +79,12 @@ function normalizePrimaryKeyCode(code) {
   return null;
 }
 
+function keyCodeToFnKey(keyCode) {
+  const n = Number(keyCode);
+  if (Number.isInteger(n) && n >= 112 && n <= 135) return `F${n - 111}`;
+  return null;
+}
+
 /**
  * 將鍵盤事件轉成 Tauri GlobalShortcut 標準字串（優先使用 event.code，開注音／日文輸入法也能精準錄製）。
  * 回傳 { ok: true, shortcut }、{ ok: false, pending: true }（僅按修飾鍵中）或 { ok: false, reason }。
@@ -87,7 +93,9 @@ export function formatShortcutFromKeyEvent(ev) {
   if (!ev || typeof ev !== 'object') return { ok: false, reason: '無效的按鍵輸入。' };
   if (ev.code === 'Escape' || ev.key === 'Escape') return { ok: false, cancel: true };
   if (MODIFIER_ONLY_CODES.has(ev.code)) return { ok: false, pending: true };
-  const primary = normalizePrimaryKeyCode(ev.code) || (isFnKeyName(ev.key) ? ev.key : null);
+  const primary = normalizePrimaryKeyCode(ev.code)
+    || (isFnKeyName(ev.key) ? ev.key : null)
+    || keyCodeToFnKey(ev.keyCode);
   if (!primary) return { ok: false, reason: '此按鍵不支援，請改用英文字母、數字、方向鍵、空白鍵或 F1–F24。' };
 
   const mods = [];

@@ -76,13 +76,13 @@ export async function run({ page, origin }) {
   );
   await page.locator('[data-action="close-settings"]').click();
 
-  /* 縮成桌寵極小待機態：驗證緊湊 96px 尺寸、右箭頭 →、展開改為 ⤢ 箭頭、雙擊展開與右上 ⚙ 直達設定 */
+  /* 縮成桌寵極小待機態：保留右上 ⤢ 展開，底部僅留發音與右箭頭 →（移除底部展開鈕），支援雙擊展開 */
   await page.locator('.w-topbar [data-action="to-pet"]').click();
   await page.waitForSelector('.w-shell.mode-pet');
   const nextArrow = await page.locator('[data-action="pet-next"]').textContent();
   assert.equal(nextArrow?.trim(), '→', '最小模式的下一個按鈕應為右箭頭 →');
-  const expandArrow = await page.locator('.w-pet-actions [data-action="to-mini"]').textContent();
-  assert.equal(expandArrow?.trim(), '⤢', '最小模式的展開按鈕應為箭頭圖樣 ⤢');
+  assert.equal(await page.locator('.w-pet-actions [data-action="to-mini"]').count(), 0, '最小模式底部不應再顯示展開按鈕');
+  assert.equal((await page.locator('.w-pet-expand').textContent())?.trim(), '⤢', '右上角應保留 ⤢ 展開按鈕');
   const box = await page.locator('.w-shell.mode-pet').boundingBox();
   assert.ok(box && box.width <= 100 && box.height <= 100, `桌寵待機態尺寸應 <= 100px，實際 ${box?.width}x${box?.height}`);
 
@@ -92,8 +92,7 @@ export async function run({ page, origin }) {
   await page.locator('.w-topbar [data-action="to-pet"]').click();
   await page.waitForSelector('.w-shell.mode-pet');
   await page.locator('.w-pet-expand').click();
-  await page.waitForSelector('.w-drawer:not([hidden])');
-  await page.locator('[data-action="close-settings"]').click();
+  await page.waitForSelector('.w-shell.mode-mini');
 
   /* 驗證桌面外殼橋接：四角貼齊、置頂、開機自啟、拖曳、切桌寵與展開、快捷鍵與隱藏皆正確呼叫指令 */
   await page.addInitScript(() => {
@@ -156,7 +155,7 @@ export async function run({ page, origin }) {
   await page.locator('[data-action="hide-window"]').click();
   await page.locator('.w-drawer [data-action="to-pet"]').click();
   await page.waitForSelector('.w-shell.mode-pet');
-  await page.locator('.w-pet-actions [data-action="to-mini"]').click({ force: true });
+  await page.locator('.w-pet-expand').click();
   await page.waitForSelector('.w-shell.mode-mini');
 
   const calls = await page.evaluate(() => window.__MOCK_CALLS__);

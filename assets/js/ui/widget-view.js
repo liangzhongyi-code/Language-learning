@@ -267,15 +267,14 @@ export async function mountWidget(root) {
     const sub = isWord ? (item?.zh || '載入中…') : (item?.romaji || 'a');
     const badge = isWord ? (item?.isDue ? '待複習' : 'N5') : (state.muted ? '靜音' : '50音');
     return `
-      <div class="w-pet" data-drag-handle title="拖曳移動 · 雙擊或點右下 ⤢ 展開學習介面">
+      <div class="w-pet" data-drag-handle>
         <span class="w-pet-badge">${esc(badge)}</span>
-        <button type="button" class="w-pet-expand" data-action="open-pet-settings" title="開啟設定" aria-label="開啟設定">⚙</button>
+        <button type="button" class="w-pet-expand" data-action="to-mini" title="展開學習與設定" aria-label="展開學習與設定">⤢</button>
         <div class="w-pet-glyph${isWord ? ' is-word' : ''}">${esc(glyph)}</div>
         <div class="w-pet-sub">${esc(sub)}</div>
         <div class="w-pet-actions">
           <button type="button" class="w-pet-mini-btn" data-action="speak-current" title="發音" aria-label="發音">${state.muted ? '🔇' : '🔊'}</button>
           <button type="button" class="w-pet-mini-btn" data-action="pet-next" title="下一個" aria-label="下一個">→</button>
-          <button type="button" class="w-pet-mini-btn primary" data-action="to-mini" title="展開學習介面" aria-label="展開學習介面">⤢</button>
         </div>
       </div>`;
   }
@@ -673,12 +672,6 @@ export async function mountWidget(root) {
       await switchViewMode('pet');
     } else if (action === 'to-mini') {
       await switchViewMode('mini');
-    } else if (action === 'open-pet-settings') {
-      await switchViewMode('mini');
-      settingsOpen = true;
-      recordingShortcut = false;
-      settingMsg = '';
-      render();
     } else if (action === 'to-full') {
       await switchViewMode('full');
     } else if (action === 'hide-window') {

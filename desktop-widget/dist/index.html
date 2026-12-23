@@ -49,7 +49,15 @@
   </div>
 </div>
 <script>
-  const REMOTE_WIDGET_URL = 'https://lang-learn.lang-learn.workers.dev/ja/widget';
+  const REMOTE_ORIGIN = 'https://lang-learn.lang-learn.workers.dev';
+  const REMOTE_WIDGET_URL = `${REMOTE_ORIGIN}/ja/widget`;
+  const REFRESH_ASSETS = [
+    REMOTE_WIDGET_URL,
+    `${REMOTE_ORIGIN}/assets/js/ui/widget-view.js`,
+    `${REMOTE_ORIGIN}/assets/js/ui/widget-bridge.js`,
+    `${REMOTE_ORIGIN}/assets/js/core/widget-kana.js`,
+    `${REMOTE_ORIGIN}/assets/css/layout-widget.css`,
+  ];
   const msgEl = document.getElementById('msg');
   const actionsEl = document.getElementById('actions');
   const host = () => window.__LANG_LEARN_WIDGET__;
@@ -65,7 +73,11 @@
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 6500);
     try {
-      await fetch(REMOTE_WIDGET_URL, { mode: 'no-cors', cache: 'no-store', signal: controller.signal });
+      await fetch(REMOTE_WIDGET_URL, { mode: 'no-cors', cache: 'reload', signal: controller.signal });
+      // 強制以 cache: 'reload' 刷新桌寵核心資源，清除舊版 stale-while-revalidate 磁碟快取
+      await Promise.allSettled(
+        REFRESH_ASSETS.slice(1).map((u) => fetch(u, { mode: 'no-cors', cache: 'reload', signal: controller.signal })),
+      );
       clearTimeout(timer);
       window.location.replace(REMOTE_WIDGET_URL);
     } catch {
