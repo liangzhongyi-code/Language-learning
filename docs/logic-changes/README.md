@@ -76,6 +76,7 @@
 | 2026-12-22 | [007 角落迷你學習模式（/ja/widget）與 Windows Tauri 2 桌寵外殼](2026-12-22-007-desktop-corner-widget.md) | 功能／新頁面／Windows 桌面外殼／自動更新 | 網頁已發布 Workers（Version 95c7cdad）；Windows 安裝包已於本機簽章建置；未建 GitHub Release／未合併 main |
 | 2026-12-23 | [001 桌寵最小模式右箭頭與自由錄製自訂快捷鍵](2026-12-23-001-widget-arrow-and-custom-shortcut.md) | 畫面／互動／Windows 桌面外殼 | 網頁已發布 Workers（Version ae447325）；Windows v0.1.1 安裝包已於本機簽章建置；未合併 main |
 | 2026-12-23 | [002 Gemini YouTube 影片一鍵 AI 解析與 D1 雲端共享曲庫](2026-12-23-002-gemini-youtube-cloud-videos.md) | 功能／後端 API／D1 資料庫／AI 整合 | 已發布 Workers（Version c7af2f00，遠端 D1 已遷移且 `available: true`）；待線上實測首支影片；未合併 main |
+| 2026-12-23 | [003 修復桌寵遠端指令 ACL、移除外框與捲軸、縮至 96×96 極小態並支援 0% 透明度](2026-12-23-003-widget-acl-frameless-pet-opacity.md) | 修復／Windows 桌面外殼／畫面互動 | 網頁已發布 Workers（Version 8c6607f3）；Windows v0.1.2 安裝包已於本機簽章重建；未合併 main |
 
 每新增一筆就追加一列；修復或反轉舊邏輯，也要連回原紀錄。相同日期以三碼流水號區分，不重複使用檔名。
 

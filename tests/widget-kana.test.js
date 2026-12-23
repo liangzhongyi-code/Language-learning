@@ -105,7 +105,7 @@ test('N5 單字無縫擴充：待複習詞排最前且權重更高，四選一�
 test('設定與進度正規化支援全版本向下相容，損壞或非法值自動回落安全預設', () => {
   const legacy = normalizeWidgetState({
     unlockedGroups: ['a', 'ka', 'removed-group'],
-    idleOpacity: 0.1,
+    idleOpacity: -0.2,
     cycleSeconds: 999,
     futureUnknownKey: 'ignore-me',
     progress: {
@@ -115,7 +115,9 @@ test('設定與進度正規化支援全版本向下相容，損壞或非法值�
   });
   assert.equal(legacy.schemaVersion, WIDGET_SCHEMA_VERSION);
   assert.deepEqual(legacy.unlockedGroups, ['a', 'ka']);
-  assert.equal(legacy.idleOpacity, 0.35);
+  assert.equal(legacy.idleOpacity, 0);
+  assert.equal(normalizeWidgetState({ idleOpacity: 0 }).idleOpacity, 0);
+  assert.equal(normalizeWidgetState({ idleOpacity: 1.5 }).idleOpacity, 1);
   assert.equal(legacy.cycleSeconds, 30);
   assert.deepEqual(legacy.progress['ja-k-a-hira'], { right: 3, wrong: 1, streak: 2, lastAt: 1000 });
   assert.equal(Object.prototype.hasOwnProperty.call(legacy.progress, '__proto__'), false);

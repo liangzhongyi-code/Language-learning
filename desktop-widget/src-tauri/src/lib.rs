@@ -7,8 +7,10 @@ use state::{
 };
 use std::path::PathBuf;
 use std::sync::Mutex;
+use std::time::{Duration, Instant};
 use tauri::menu::{MenuBuilder, MenuItemBuilder};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
+use tauri::window::Color;
 use tauri::{AppHandle, LogicalSize, Manager, PhysicalPosition, WebviewWindow, WindowEvent};
 use tauri_plugin_autostart::{MacosLauncher, ManagerExt as AutostartExt};
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, Shortcut, ShortcutState};
@@ -25,6 +27,10 @@ const BRIDGE_INIT_SCRIPT: &str = r#"
     || origin === 'https://tauri.localhost'
     || origin === 'tauri://localhost';
   if (!trusted) return;
+  const path = (window.location && window.location.pathname) || '';
+  if (path.endsWith('/widget') || path.endsWith('/widget.html')) {
+    document.documentElement?.classList.add('is-desktop-widget');
+  }
   if (window.__LANG_LEARN_WIDGET__) return;
   Object.defineProperty(window, '__LANG_LEARN_WIDGET__', {
     configurable: false,
@@ -47,6 +53,7 @@ struct ManagedState {
     prefs_path: PathBuf,
     prefs: Mutex<WidgetPrefs>,
     current_mode: Mutex<WidgetMode>,
+    last_move_save: Mutex<Option<Instant>>,
 }
 
 #[derive(Serialize)]
@@ -128,14 +135,49 @@ fn snap_window_to_corner(window: &WebviewWindow, corner: &str) -> Result<(), Str
     Ok(())
 }
 
+fn apply_frameless_style(window: &WebviewWindow, is_full: bool) {
+    let _ = window.set_decorations(is_full);
+    let _ = window.set_shadow(is_full);
+    let _ = window.set_resizable(is_full);
+    let _ = window.set_skip_taskbar(!is_full);
+    if is_full {
+        let _ = window.set_background_color(Some(Color(15, 17, 21, 255)));
+    } else {
+        let _ = window.set_background_color(Some(Color(0, 0, 0, 0)));
+    }
+}
+
 fn apply_mode(app: &AppHandle, window: &WebviewWindow, mode: WidgetMode) -> Result<(), String> {
     let state = app.state::<ManagedState>();
     let prev_mode = *state.current_mode.lock().map_err(|_| "狀態鎖定失敗")?;
 
-    // 記錄切換前的右下角錨點，讓「桌寵 ↔ 迷你」縮放時原地貼角展開不跳走
+    // 記錄切換前的位置與所處象限，讓「桌寵 ↔ 迷你」依最接近的螢幕角落原地縮放不亂跳
     let prev_anchor = if prev_mode != WidgetMode::Full && mode != WidgetMode::Full {
-        match (window.outer_position(), window.outer_size()) {
-            (Ok(pos), Ok(sz)) => Some((pos.x + sz.width as i32, pos.y + sz.height as i32)),
+        match (
+            window.outer_position(),
+            window.outer_size(),
+            window.current_monitor().ok().flatten(),
+        ) {
+            (Ok(pos), Ok(sz), Some(monitor)) => {
+                let work = monitor.work_area();
+                let center_x = pos.x + (sz.width as i32) / 2;
+                let center_y = pos.y + (sz.height as i32) / 2;
+                let mid_x = work.position.x + (work.size.width as i32) / 2;
+                let mid_y = work.position.y + (work.size.height as i32) / 2;
+                let anchor_right = center_x >= mid_x;
+                let anchor_bottom = center_y >= mid_y;
+                let ref_x = if anchor_right {
+                    pos.x + sz.width as i32
+                } else {
+                    pos.x
+                };
+                let ref_y = if anchor_bottom {
+                    pos.y + sz.height as i32
+                } else {
+                    pos.y
+                };
+                Some((ref_x, ref_y, anchor_right, anchor_bottom))
+            }
             _ => None,
         }
     } else {
@@ -144,9 +186,13 @@ fn apply_mode(app: &AppHandle, window: &WebviewWindow, mode: WidgetMode) -> Resu
 
     let (w, h) = mode.logical_size();
     let is_full = mode == WidgetMode::Full;
-    let _ = window.set_decorations(is_full);
-    let _ = window.set_resizable(is_full);
-    let _ = window.set_skip_taskbar(!is_full);
+    let prev_is_full = prev_mode == WidgetMode::Full;
+    if prev_is_full != is_full {
+        apply_frameless_style(window, is_full);
+    } else if !is_full {
+        let _ = window.set_shadow(false);
+        let _ = window.set_background_color(Some(Color(0, 0, 0, 0)));
+    }
     window
         .set_size(LogicalSize::new(w, h))
         .map_err(|e| e.to_string())?;
@@ -157,13 +203,21 @@ fn apply_mode(app: &AppHandle, window: &WebviewWindow, mode: WidgetMode) -> Resu
     } else {
         let pinned = state.prefs.lock().map(|p| p.always_on_top).unwrap_or(true);
         let _ = window.set_always_on_top(pinned);
-        if let (Some((anchor_right, anchor_bottom)), Ok(new_sz)) =
+        if let (Some((ref_x, ref_y, anchor_right, anchor_bottom)), Ok(new_sz)) =
             (prev_anchor, window.outer_size())
         {
             if let Ok(Some(monitor)) = window.current_monitor() {
                 let work = monitor.work_area();
-                let target_x = anchor_right - new_sz.width as i32;
-                let target_y = anchor_bottom - new_sz.height as i32;
+                let target_x = if anchor_right {
+                    ref_x - new_sz.width as i32
+                } else {
+                    ref_x
+                };
+                let target_y = if anchor_bottom {
+                    ref_y - new_sz.height as i32
+                } else {
+                    ref_y
+                };
                 let (cx, cy) = clamp_to_work_area(
                     target_x,
                     target_y,
@@ -380,14 +434,22 @@ async fn widget_check_update(
             release_url: RELEASE_PAGE_URL.to_string(),
             error: None,
         }),
-        Err(e) => Ok(UpdateCheckDto {
-            available: false,
-            current_version,
-            version: None,
-            notes: None,
-            release_url: RELEASE_PAGE_URL.to_string(),
-            error: Some(format!("無法取得更新清單（{e}）")),
-        }),
+        Err(e) => {
+            let msg = e.to_string();
+            let friendly = if msg.contains("404") || msg.contains("valid release JSON") {
+                "雲端尚未發布新版本安裝檔，目前即為最新本機版本。".to_string()
+            } else {
+                format!("無法取得更新清單（{msg}）")
+            };
+            Ok(UpdateCheckDto {
+                available: false,
+                current_version,
+                version: None,
+                notes: None,
+                release_url: RELEASE_PAGE_URL.to_string(),
+                error: Some(friendly),
+            })
+        }
     }
 }
 
@@ -586,6 +648,7 @@ pub fn run() {
                 prefs_path,
                 prefs: Mutex::new(initial_prefs.clone()),
                 current_mode: Mutex::new(initial_mode),
+                last_move_save: Mutex::new(None),
             });
 
             let config = app
@@ -597,6 +660,7 @@ pub fn run() {
                 .ok_or("缺少 main 視窗設定")?;
 
             let window = tauri::WebviewWindowBuilder::from_config(app, config)?
+                .shadow(false)
                 .initialization_script(BRIDGE_INIT_SCRIPT)
                 .on_navigation(|url| allowed_widget_url(url))
                 .on_new_window(|url, _| {
@@ -608,6 +672,7 @@ pub fn run() {
                 })
                 .build()?;
 
+            apply_frameless_style(&window, false);
             let (w, h) = initial_mode.logical_size();
             let _ = window.set_size(LogicalSize::new(w, h));
             let _ = window.set_always_on_top(initial_prefs.always_on_top);
@@ -653,11 +718,31 @@ pub fn run() {
                             prefs.x = Some(pos.x);
                             prefs.y = Some(pos.y);
                         }
-                        persist_prefs(&app_for_event);
+                        let should_save = state
+                            .last_move_save
+                            .lock()
+                            .map(|mut last| {
+                                let now = Instant::now();
+                                let ok = last
+                                    .map(|t| now.duration_since(t) >= Duration::from_millis(350))
+                                    .unwrap_or(true);
+                                if ok {
+                                    *last = Some(now);
+                                }
+                                ok
+                            })
+                            .unwrap_or(false);
+                        if should_save {
+                            persist_prefs(&app_for_event);
+                        }
                     }
+                }
+                WindowEvent::Focused(false) => {
+                    persist_prefs(&app_for_event);
                 }
                 WindowEvent::CloseRequested { api, .. } => {
                     api.prevent_close();
+                    persist_prefs(&app_for_event);
                     let _ = win_for_event.hide();
                 }
                 _ => {}
@@ -667,4 +752,67 @@ pub fn run() {
         })
         .run(tauri::generate_context!())
         .expect("無法啟動語言學習桌寵");
+}
+
+#[cfg(test)]
+mod acl_tests {
+    use tauri::ipc::Origin;
+
+    #[test]
+    fn remote_workers_origin_is_allowed_all_widget_commands() {
+        let mut ctx: tauri::Context<tauri::Wry> = tauri::generate_context!();
+        let authority = ctx.runtime_authority_mut();
+        let remote_ok = Origin::Remote {
+            url: "https://lang-learn.lang-learn.workers.dev/ja/widget"
+                .parse()
+                .unwrap(),
+        };
+        let remote_root = Origin::Remote {
+            url: "https://lang-learn.lang-learn.workers.dev/ja/"
+                .parse()
+                .unwrap(),
+        };
+        let remote_bad = Origin::Remote {
+            url: "https://evil.example.com/ja/widget".parse().unwrap(),
+        };
+
+        for cmd in [
+            "widget_get_state",
+            "widget_set_mode",
+            "widget_snap_corner",
+            "widget_set_always_on_top",
+            "widget_hide",
+            "widget_start_drag",
+            "widget_set_shortcut",
+            "widget_set_autostart",
+            "widget_check_update",
+            "widget_install_update",
+            "widget_open_release_page",
+        ] {
+            assert!(
+                authority
+                    .resolve_access(cmd, "main", "main", &Origin::Local)
+                    .is_some(),
+                "本機來源應允許呼叫 {cmd}"
+            );
+            assert!(
+                authority
+                    .resolve_access(cmd, "main", "main", &remote_ok)
+                    .is_some(),
+                "官方 Workers /ja/widget 應允許呼叫 {cmd}"
+            );
+            assert!(
+                authority
+                    .resolve_access(cmd, "main", "main", &remote_root)
+                    .is_some(),
+                "官方 Workers /ja/ 應允許呼叫 {cmd}"
+            );
+            assert!(
+                authority
+                    .resolve_access(cmd, "main", "main", &remote_bad)
+                    .is_none(),
+                "非白名單網域不可呼叫 {cmd}"
+            );
+        }
+    }
 }

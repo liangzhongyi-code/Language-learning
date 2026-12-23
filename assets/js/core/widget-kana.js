@@ -197,7 +197,7 @@ export function normalizeWidgetState(raw) {
   const unlockedGroups = validGroups.length ? validGroups : ['a'];
   const rawOpacity = Number(obj.idleOpacity);
   const idleOpacity = Number.isFinite(rawOpacity)
-    ? Math.round(Math.min(1, Math.max(0.35, rawOpacity)) * 100) / 100
+    ? Math.round(Math.min(1, Math.max(0, rawOpacity)) * 100) / 100
     : 0.78;
   const cycleSeconds = WIDGET_CYCLE_OPTIONS.includes(Number(obj.cycleSeconds))
     ? Number(obj.cycleSeconds)

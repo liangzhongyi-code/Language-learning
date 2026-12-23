@@ -119,7 +119,7 @@ impl WidgetMode {
 
     pub fn logical_size(self) -> (f64, f64) {
         match self {
-            Self::Pet => (124.0, 124.0),
+            Self::Pet => (96.0, 96.0),
             Self::Mini => (288.0, 366.0),
             Self::Full => (1160.0, 820.0),
         }

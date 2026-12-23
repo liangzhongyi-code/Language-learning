@@ -94,6 +94,7 @@ export async function mountWidget(root) {
   let settingsOpen = false;
   let recordingShortcut = false;
   let shortcutMsg = '';
+  let settingMsg = '';
   let updateInfo = {
     status: 'idle',
     message: desktop.desktop
@@ -104,6 +105,7 @@ export async function mountWidget(root) {
   };
 
   if (desktop.desktop) {
+    document.documentElement.classList.add('is-desktop-widget');
     document.body.classList.add('is-desktop');
     if (desktop.mode === 'pet' || desktop.mode === 'mini') {
       state = normalizeWidgetState({ ...state, viewMode: desktop.mode });
@@ -221,16 +223,27 @@ export async function mountWidget(root) {
   async function switchViewMode(mode) {
     if (mode === 'full') {
       if (desktop.desktop) {
-        await setDesktopMode('full');
+        try {
+          await setDesktopMode('full');
+        } catch (err) {
+          settingMsg = `切換完整網站失敗：${err?.message || err}`;
+          render();
+          return;
+        }
       }
       window.location.href = './index.html';
       return;
     }
     settingsOpen = false;
+    recordingShortcut = false;
     state = normalizeWidgetState({ ...state, viewMode: mode });
     saveState(state);
     if (desktop.desktop) {
-      await setDesktopMode(mode);
+      try {
+        await setDesktopMode(mode);
+      } catch (err) {
+        settingMsg = `視窗縮放未生效：${err?.message || err}`;
+      }
     }
     restartCycleTimer();
     render();
@@ -254,14 +267,15 @@ export async function mountWidget(root) {
     const sub = isWord ? (item?.zh || '載入中…') : (item?.romaji || 'a');
     const badge = isWord ? (item?.isDue ? '待複習' : 'N5') : (state.muted ? '靜音' : '50音');
     return `
-      <div class="w-pet" data-drag-handle title="拖曳移動 · 點擊下方展開學習">
+      <div class="w-pet" data-drag-handle title="拖曳移動 · 連點兩下或點右上 ⤢ 展開學習與設定">
         <span class="w-pet-badge">${esc(badge)}</span>
+        <button type="button" class="w-pet-expand" data-action="to-mini" title="展開回學習與設定介面" aria-label="展開回學習與設定介面">⤢</button>
         <div class="w-pet-glyph${isWord ? ' is-word' : ''}">${esc(glyph)}</div>
         <div class="w-pet-sub">${esc(sub)}</div>
         <div class="w-pet-actions">
           <button type="button" class="w-pet-mini-btn" data-action="speak-current" title="發音" aria-label="發音">${state.muted ? '🔇' : '🔊'}</button>
           <button type="button" class="w-pet-mini-btn" data-action="pet-next" title="下一個" aria-label="下一個">→</button>
-          <button type="button" class="w-pet-mini-btn primary" data-action="to-mini" title="展開練習" aria-label="展開練習">展開</button>
+          <button type="button" class="w-pet-mini-btn primary" data-action="to-mini" title="展開學習與設定介面" aria-label="展開學習與設定介面">展開</button>
         </div>
       </div>`;
   }
@@ -393,7 +407,7 @@ export async function mountWidget(root) {
     const pct = Math.round(state.idleOpacity * 100);
     return `
       <section class="w-drawer" ${settingsOpen ? '' : 'hidden'} aria-label="桌寵設定">
-        <div class="w-drawer-head">
+        <div class="w-drawer-head" data-drag-handle title="拖曳可移動視窗">
           <h2>桌寵與更新設定</h2>
           <button type="button" class="w-icon-btn" data-action="close-settings" aria-label="關閉設定">✕</button>
         </div>
@@ -411,6 +425,7 @@ export async function mountWidget(root) {
             <button type="button" class="w-action-btn" data-action="to-full">展開完整站</button>
             ${desktop.desktop ? '<button type="button" class="w-action-btn" data-action="hide-window">隱藏</button>' : ''}
           </div>
+          ${settingMsg ? `<div class="w-shortcut-hint" role="status">${esc(settingMsg)}</div>` : ''}
         </div>
 
         <div class="w-set-group">
@@ -420,9 +435,10 @@ export async function mountWidget(root) {
             <input type="checkbox" data-setting="fadeOnLeave" ${state.fadeOnLeave ? 'checked' : ''}>
           </label>
           <label class="w-row">
-            <span>待機透明度 ${pct}%</span>
-            <input type="range" min="35" max="100" step="5" value="${pct}" data-setting="idleOpacity">
+            <span data-opacity-label>待機透明度 ${pct}%</span>
+            <input type="range" min="0" max="100" step="5" value="${pct}" data-setting="idleOpacity">
           </label>
+          <div class="w-setting-note" data-opacity-note>${pct === 0 ? '移開滑鼠時完全隱形（0%），滑鼠移回角落或按快捷鍵即刻顯示。' : '滑鼠移開時淡化為此透明度，移入立即恢復清晰。'}</div>
           <label class="w-row">
             <span>桌寵自動輪播</span>
             <select data-setting="cycleSeconds">
@@ -509,7 +525,7 @@ export async function mountWidget(root) {
 
   function render() {
     const idleOpacity = state.fadeOnLeave ? state.idleOpacity : 1;
-    const shellClass = `w-shell mode-${state.viewMode}${settingsOpen ? ' is-settings-open' : ''}`;
+    const shellClass = `w-shell mode-${state.viewMode}${settingsOpen ? ' is-settings-open' : ''}${isHovering ? ' is-hovering' : ''}`;
     root.innerHTML = `
       <div class="w-web-bar">
         <span>角落迷你學習模式（網頁預覽）</span>
@@ -520,17 +536,57 @@ export async function mountWidget(root) {
       </div>`;
   }
 
-  /* ── 拖曳無邊框視窗（桌面外殼專用） ── */
+  /* ── 拖曳無邊框視窗（桌面外殼專用，採 4px 移動門檻避免吃掉點擊與雙擊展開） ── */
   root.addEventListener('mousedown', (event) => {
     if (!desktop.desktop || event.button !== 0) return;
+    if (event.target.closest('button, input, select, a, label')) return;
+    if (!event.target.closest('[data-drag-handle]')) return;
+    const startX = event.clientX;
+    const startY = event.clientY;
+    const cleanup = () => {
+      window.removeEventListener('mousemove', onMove);
+      window.removeEventListener('mouseup', cleanup);
+      window.removeEventListener('blur', cleanup);
+    };
+    const onMove = (moveEvent) => {
+      if ((moveEvent.buttons & 1) === 0) {
+        cleanup();
+        return;
+      }
+      if (Math.hypot(moveEvent.clientX - startX, moveEvent.clientY - startY) >= 4) {
+        cleanup();
+        void startDesktopDrag().catch(() => {});
+      }
+    };
+    window.addEventListener('mousemove', onMove);
+    window.addEventListener('mouseup', cleanup);
+    window.addEventListener('blur', cleanup);
+  });
+
+  /* 桌寵模式雙擊任意空白處立即展開回迷你學習與設定介面 */
+  root.addEventListener('dblclick', (event) => {
+    if (state.viewMode !== 'pet') return;
     if (event.target.closest('button, input, select, a')) return;
-    if (event.target.closest('[data-drag-handle]')) {
-      void startDesktopDrag();
+    if (event.target.closest('.w-pet')) {
+      void switchViewMode('mini');
     }
   });
 
-  root.addEventListener('mouseenter', () => { isHovering = true; }, true);
-  root.addEventListener('mouseleave', () => { isHovering = false; }, true);
+  function syncHoverClass(hover) {
+    isHovering = hover;
+    const shell = root.querySelector('.w-shell');
+    if (shell) shell.classList.toggle('is-hovering', hover);
+    if (!hover && !settingsOpen && !recordingShortcut) {
+      const active = document.activeElement;
+      if (active && root.contains(active) && typeof active.blur === 'function') {
+        active.blur();
+      }
+    }
+  }
+
+  document.addEventListener('mouseenter', () => syncHoverClass(true));
+  document.addEventListener('mouseleave', () => syncHoverClass(false));
+  window.addEventListener('blur', () => syncHoverClass(false));
 
   /* ── 統一事件委派 ── */
   root.addEventListener('click', async (event) => {
@@ -561,7 +617,19 @@ export async function mountWidget(root) {
 
     const snap = target.dataset.snap;
     if (snap) {
-      await snapDesktopCorner(snap);
+      const cornerLabels = { tl: '左上角', tr: '右上角', bl: '左下角', br: '右下角' };
+      if (!desktop.desktop) {
+        settingMsg = `網頁預覽模式無法移動系統視窗；Windows 桌寵版會立即貼齊${cornerLabels[snap] || '指定角落'}。`;
+        render();
+        return;
+      }
+      try {
+        await snapDesktopCorner(snap);
+        settingMsg = `已貼齊螢幕${cornerLabels[snap] || '角落'}。`;
+      } catch (err) {
+        settingMsg = `移動視窗失敗：${err?.message || err}`;
+      }
+      render();
       return;
     }
 
@@ -594,22 +662,33 @@ export async function mountWidget(root) {
     } else if (action === 'to-full') {
       await switchViewMode('full');
     } else if (action === 'hide-window') {
-      await hideDesktopWindow();
+      try {
+        await hideDesktopWindow();
+      } catch (err) {
+        settingMsg = `隱藏視窗失敗：${err?.message || err}`;
+        render();
+      }
     } else if (action === 'toggle-mute') {
       updateState({ muted: !state.muted });
     } else if (action === 'toggle-pin') {
       const next = !desktop.alwaysOnTop;
-      desktop = { ...desktop, alwaysOnTop: next };
-      await setDesktopAlwaysOnTop(next);
+      try {
+        await setDesktopAlwaysOnTop(next);
+        desktop = { ...desktop, alwaysOnTop: next };
+      } catch (err) {
+        settingMsg = `切換置頂失敗：${err?.message || err}`;
+      }
       render();
     } else if (action === 'open-settings') {
       settingsOpen = true;
       recordingShortcut = false;
+      settingMsg = '';
       render();
     } else if (action === 'close-settings') {
       settingsOpen = false;
       recordingShortcut = false;
       shortcutMsg = '';
+      settingMsg = '';
       render();
     } else if (action === 'record-shortcut') {
       recordingShortcut = !recordingShortcut;
@@ -713,6 +792,27 @@ export async function mountWidget(root) {
     }
   });
 
+  /* 透明度滑桿拖動時即時更新數值與預覽，避免重繪吃掉拖曳游標 */
+  root.addEventListener('input', (event) => {
+    const el = event.target;
+    if (el.dataset?.setting !== 'idleOpacity') return;
+    const pct = Math.max(0, Math.min(100, Math.round(Number(el.value) || 0)));
+    const nextFade = pct < 100 ? true : state.fadeOnLeave;
+    state = normalizeWidgetState({ ...state, idleOpacity: pct / 100, fadeOnLeave: nextFade });
+    const label = root.querySelector('[data-opacity-label]');
+    if (label) label.textContent = `待機透明度 ${pct}%`;
+    const note = root.querySelector('[data-opacity-note]');
+    if (note) {
+      note.textContent = pct === 0
+        ? '移開滑鼠時完全隱形（0%），滑鼠移回角落或按快捷鍵即刻顯示。'
+        : '滑鼠移開時淡化為此透明度，移入立即恢復清晰。';
+    }
+    const fadeBox = root.querySelector('[data-setting="fadeOnLeave"]');
+    if (fadeBox && fadeBox.checked !== state.fadeOnLeave) fadeBox.checked = state.fadeOnLeave;
+    const shell = root.querySelector('.w-shell');
+    if (shell) shell.style.setProperty('--w-idle-opacity', String(state.fadeOnLeave ? state.idleOpacity : 1));
+  });
+
   root.addEventListener('change', async (event) => {
     const el = event.target;
     const key = el.dataset?.setting;
@@ -722,19 +822,32 @@ export async function mountWidget(root) {
     } else if (key === 'autoAdvance') {
       updateState({ autoAdvance: el.checked });
     } else if (key === 'idleOpacity') {
-      updateState({ idleOpacity: Number(el.value) / 100 });
+      const pct = Math.max(0, Math.min(100, Math.round(Number(el.value) || 0)));
+      const nextFade = pct < 100 ? true : state.fadeOnLeave;
+      state = normalizeWidgetState({ ...state, idleOpacity: pct / 100, fadeOnLeave: nextFade });
+      saveState(state);
     } else if (key === 'cycleSeconds') {
       updateState({ cycleSeconds: Number(el.value) });
     } else if (key === 'alwaysOnTop') {
-      desktop = { ...desktop, alwaysOnTop: el.checked };
-      await setDesktopAlwaysOnTop(el.checked);
+      try {
+        await setDesktopAlwaysOnTop(el.checked);
+        desktop = { ...desktop, alwaysOnTop: el.checked };
+        settingMsg = el.checked ? '已開啟永遠置頂。' : '已關閉永遠置頂。';
+      } catch (err) {
+        el.checked = desktop.alwaysOnTop;
+        settingMsg = `切換永遠置頂失敗：${err?.message || err}`;
+      }
+      render();
     } else if (key === 'autostart') {
       try {
         await setDesktopAutostart(el.checked);
         desktop = { ...desktop, autostart: el.checked };
-      } catch {
+        settingMsg = el.checked ? '已開啟開機自動啟動。' : '已關閉開機自動啟動。';
+      } catch (err) {
         el.checked = desktop.autostart;
+        settingMsg = `切換開機自啟失敗：${err?.message || err}`;
       }
+      render();
     }
   });
 
