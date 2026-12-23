@@ -83,6 +83,7 @@
 | 2026-12-23 | [007 桌寵啟動強制清舊快取、移除底部展開鈕與強化 F13 偵測（v0.1.5）](2026-12-23-007-widget-cache-flush-pet-clean-f13.md) | 修復／快取刷新／畫面精簡／快捷鍵 | 已發布 Workers 與 GitHub Release `desktop-widget-v0.1.5`；未合併 main |
 | 2026-12-23 | [008 修復窄視窗面板破圖、日文語音備援、簡易模式可拉大小與外部瀏覽器快速登入（v0.1.6）](2026-12-23-008-simple-mode-resize-tts-fast-login.md) | 修復／語音／簡易模式／外部快速登入／D1 | 已部署遠端 D1、Workers 與 GitHub Release `desktop-widget-v0.1.6`；未合併 main |
 | 2026-12-23 | [009 桌寵日文單字擴充至 N5–N1 全級別、待複習與收藏篩選](2026-12-23-009-widget-all-ja-word-levels.md) | 功能／題庫擴充（純網頁即時生效） | 已驗證並部署 Workers（無須重裝 `.exe`）；未合併 main |
+| 2026-12-23 | [010 修正簡易模式與完整視窗縮放尺寸記憶及多螢幕還原（v0.1.7）](2026-12-23-010-widget-persist-resize-v017.md) | 修復／Windows 桌面外殼 | 已驗證並發布 GitHub Release `desktop-widget-v0.1.7`；未合併 main |
 
 每新增一筆就追加一列；修復或反轉舊邏輯，也要連回原紀錄。相同日期以三碼流水號區分，不重複使用檔名。
 

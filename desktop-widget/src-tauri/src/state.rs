@@ -156,6 +156,10 @@ fn default_shortcut() -> String {
 
 pub const PET_MIN_SIZE: f64 = 96.0;
 pub const PET_MAX_SIZE: f64 = 640.0;
+pub const FULL_MIN_WIDTH: f64 = 360.0;
+pub const FULL_MIN_HEIGHT: f64 = 480.0;
+pub const FULL_DEFAULT_WIDTH: f64 = 1160.0;
+pub const FULL_DEFAULT_HEIGHT: f64 = 820.0;
 
 pub fn clamp_pet_size(w: f64, h: f64) -> (f64, f64) {
     let cw = if w.is_finite() {
@@ -167,6 +171,20 @@ pub fn clamp_pet_size(w: f64, h: f64) -> (f64, f64) {
         h.clamp(PET_MIN_SIZE, PET_MAX_SIZE).round()
     } else {
         PET_MIN_SIZE
+    };
+    (cw, ch)
+}
+
+pub fn clamp_full_size(w: f64, h: f64) -> (f64, f64) {
+    let cw = if w.is_finite() {
+        w.clamp(FULL_MIN_WIDTH, 3840.0).round()
+    } else {
+        FULL_DEFAULT_WIDTH
+    };
+    let ch = if h.is_finite() {
+        h.clamp(FULL_MIN_HEIGHT, 2160.0).round()
+    } else {
+        FULL_DEFAULT_HEIGHT
     };
     (cw, ch)
 }
@@ -222,6 +240,10 @@ pub struct WidgetPrefs {
     pub pet_width: Option<f64>,
     #[serde(default)]
     pub pet_height: Option<f64>,
+    #[serde(default)]
+    pub full_width: Option<f64>,
+    #[serde(default)]
+    pub full_height: Option<f64>,
 }
 
 impl Default for WidgetPrefs {
@@ -235,6 +257,8 @@ impl Default for WidgetPrefs {
             y: None,
             pet_width: None,
             pet_height: None,
+            full_width: None,
+            full_height: None,
         }
     }
 }
@@ -244,6 +268,13 @@ impl WidgetPrefs {
         match (self.pet_width, self.pet_height) {
             (Some(w), Some(h)) => clamp_pet_size(w, h),
             _ => (PET_MIN_SIZE, PET_MIN_SIZE),
+        }
+    }
+
+    pub fn full_size(&self) -> (f64, f64) {
+        match (self.full_width, self.full_height) {
+            (Some(w), Some(h)) => clamp_full_size(w, h),
+            _ => (FULL_DEFAULT_WIDTH, FULL_DEFAULT_HEIGHT),
         }
     }
 
@@ -265,6 +296,14 @@ impl WidgetPrefs {
         } else {
             self.pet_width = None;
             self.pet_height = None;
+        }
+        if let (Some(w), Some(h)) = (self.full_width, self.full_height) {
+            let (cw, ch) = clamp_full_size(w, h);
+            self.full_width = Some(cw);
+            self.full_height = Some(ch);
+        } else {
+            self.full_width = None;
+            self.full_height = None;
         }
         self
     }
@@ -407,9 +446,11 @@ mod tests {
         assert!(!is_valid_shortcut("Alt+F4"));
         assert!(!is_valid_shortcut("Ctrl+Alt+Delete"));
 
-        // 簡易模式尺寸邊界與快速登入網址白名單
+        // 簡易模式與完整視窗尺寸邊界、快速登入網址白名單
         assert_eq!(clamp_pet_size(40.0, 999.0), (96.0, 640.0));
         assert_eq!(clamp_pet_size(180.4, 160.6), (180.0, 161.0));
+        assert_eq!(clamp_full_size(200.0, 300.0), (360.0, 480.0));
+        assert_eq!(clamp_full_size(920.2, 710.8), (920.0, 711.0));
         let valid_code = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNO12";
         assert!(allowed_auth_start_url(&format!(
             "https://lang-learn.lang-learn.workers.dev/api/auth/desktop/start?code={valid_code}"

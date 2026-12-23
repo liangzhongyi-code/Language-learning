@@ -2,11 +2,12 @@ mod state;
 
 use serde::Serialize;
 use state::{
-    allowed_auth_start_url, allowed_widget_url, clamp_pet_size, clamp_to_work_area,
-    corner_position, is_valid_shortcut, load_prefs, save_prefs, WidgetMode, WidgetPrefs,
-    PET_MIN_SIZE, RELEASE_PAGE_URL, REMOTE_HOME_URL, REMOTE_WIDGET_URL,
+    allowed_auth_start_url, allowed_widget_url, clamp_full_size, clamp_pet_size,
+    clamp_to_work_area, corner_position, is_valid_shortcut, load_prefs, save_prefs, WidgetMode,
+    WidgetPrefs, PET_MIN_SIZE, RELEASE_PAGE_URL, REMOTE_HOME_URL, REMOTE_WIDGET_URL,
 };
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 use tauri::menu::{MenuBuilder, MenuItemBuilder};
@@ -56,6 +57,7 @@ struct ManagedState {
     prefs: Mutex<WidgetPrefs>,
     current_mode: Mutex<WidgetMode>,
     last_move_save: Mutex<Option<Instant>>,
+    programmatic_resize: AtomicBool,
 }
 
 #[derive(Serialize)]
@@ -153,9 +155,47 @@ fn apply_frameless_style(window: &WebviewWindow, mode: WidgetMode) {
     }
 }
 
+fn capture_current_resizable_size(app: &AppHandle, window: &WebviewWindow, mode: WidgetMode) {
+    if !window.is_visible().unwrap_or(false) || window.is_minimized().unwrap_or(false) {
+        return;
+    }
+    let Ok(inner) = window.inner_size() else {
+        return;
+    };
+    if inner.width == 0 || inner.height == 0 {
+        return;
+    }
+    let scale = window.scale_factor().unwrap_or(1.0);
+    let lw = (inner.width as f64) / scale;
+    let lh = (inner.height as f64) / scale;
+    let state = app.state::<ManagedState>();
+    if let Ok(mut prefs) = state.prefs.lock() {
+        match mode {
+            WidgetMode::Pet => {
+                let (cw, ch) = clamp_pet_size(lw, lh);
+                prefs.pet_width = Some(cw);
+                prefs.pet_height = Some(ch);
+            }
+            WidgetMode::Full => {
+                if !window.is_maximized().unwrap_or(false) {
+                    let (cw, ch) = clamp_full_size(lw, lh);
+                    prefs.full_width = Some(cw);
+                    prefs.full_height = Some(ch);
+                }
+            }
+            WidgetMode::Mini => {}
+        }
+    };
+}
+
 fn apply_mode(app: &AppHandle, window: &WebviewWindow, mode: WidgetMode) -> Result<(), String> {
     let state = app.state::<ManagedState>();
     let prev_mode = *state.current_mode.lock().map_err(|_| "狀態鎖定失敗")?;
+
+    // 在切換離開目前模式前，先確實記錄使用者手動拉好的視窗尺寸
+    if prev_mode != mode {
+        capture_current_resizable_size(app, window, prev_mode);
+    }
 
     // 記錄切換前的位置與所處象限，讓「簡易 ↔ 迷你」依最接近的螢幕角落原地縮放不亂跳
     let prev_anchor = if prev_mode != WidgetMode::Full && mode != WidgetMode::Full {
@@ -196,10 +236,22 @@ fn apply_mode(app: &AppHandle, window: &WebviewWindow, mode: WidgetMode) -> Resu
             .lock()
             .map(|p| p.pet_size())
             .unwrap_or((PET_MIN_SIZE, PET_MIN_SIZE)),
-        _ => mode.logical_size(),
+        WidgetMode::Full => state
+            .prefs
+            .lock()
+            .map(|p| p.full_size())
+            .unwrap_or_else(|_| mode.logical_size()),
+        WidgetMode::Mini => mode.logical_size(),
     };
     let is_full = mode == WidgetMode::Full;
     let prev_is_full = prev_mode == WidgetMode::Full;
+
+    // 先更新模式並開啟程式縮放保護，避免 Windows 同步觸發 WindowEvent::Resized 覆寫原模式記憶尺寸
+    state.programmatic_resize.store(true, Ordering::SeqCst);
+    if let Ok(mut cm) = state.current_mode.lock() {
+        *cm = mode;
+    }
+
     if prev_is_full != is_full {
         apply_frameless_style(window, mode);
     } else if !is_full {
@@ -208,49 +260,50 @@ fn apply_mode(app: &AppHandle, window: &WebviewWindow, mode: WidgetMode) -> Resu
         let _ = window.set_shadow(false);
         let _ = window.set_background_color(Some(Color(0, 0, 0, 0)));
     }
-    window
+    let size_res = window
         .set_size(LogicalSize::new(w, h))
-        .map_err(|e| e.to_string())?;
+        .map_err(|e| e.to_string());
 
-    if is_full {
-        let _ = window.set_always_on_top(false);
-        let _ = window.center();
-    } else {
-        let pinned = state.prefs.lock().map(|p| p.always_on_top).unwrap_or(true);
-        let _ = window.set_always_on_top(pinned);
-        if let (Some((ref_x, ref_y, anchor_right, anchor_bottom)), Ok(new_sz)) =
-            (prev_anchor, window.outer_size())
-        {
-            if let Ok(Some(monitor)) = window.current_monitor() {
-                let work = monitor.work_area();
-                let target_x = if anchor_right {
-                    ref_x - new_sz.width as i32
-                } else {
-                    ref_x
-                };
-                let target_y = if anchor_bottom {
-                    ref_y - new_sz.height as i32
-                } else {
-                    ref_y
-                };
-                let (cx, cy) = clamp_to_work_area(
-                    target_x,
-                    target_y,
-                    work.position.x,
-                    work.position.y,
-                    work.size.width as i32,
-                    work.size.height as i32,
-                    new_sz.width as i32,
-                    new_sz.height as i32,
-                );
-                let _ = window.set_position(PhysicalPosition::new(cx, cy));
+    if size_res.is_ok() {
+        if is_full {
+            let _ = window.set_always_on_top(false);
+            let _ = window.center();
+        } else {
+            let pinned = state.prefs.lock().map(|p| p.always_on_top).unwrap_or(true);
+            let _ = window.set_always_on_top(pinned);
+            if let (Some((ref_x, ref_y, anchor_right, anchor_bottom)), Ok(new_sz)) =
+                (prev_anchor, window.outer_size())
+            {
+                if let Ok(Some(monitor)) = window.current_monitor() {
+                    let work = monitor.work_area();
+                    let target_x = if anchor_right {
+                        ref_x - new_sz.width as i32
+                    } else {
+                        ref_x
+                    };
+                    let target_y = if anchor_bottom {
+                        ref_y - new_sz.height as i32
+                    } else {
+                        ref_y
+                    };
+                    let (cx, cy) = clamp_to_work_area(
+                        target_x,
+                        target_y,
+                        work.position.x,
+                        work.position.y,
+                        work.size.width as i32,
+                        work.size.height as i32,
+                        new_sz.width as i32,
+                        new_sz.height as i32,
+                    );
+                    let _ = window.set_position(PhysicalPosition::new(cx, cy));
+                }
             }
         }
     }
+    state.programmatic_resize.store(false, Ordering::SeqCst);
+    size_res?;
 
-    if let Ok(mut cm) = state.current_mode.lock() {
-        *cm = mode;
-    }
     if !is_full {
         if let Ok(mut prefs) = state.prefs.lock() {
             prefs.mode = mode.as_str().to_string();
@@ -259,8 +312,8 @@ fn apply_mode(app: &AppHandle, window: &WebviewWindow, mode: WidgetMode) -> Resu
                 prefs.y = Some(pos.y);
             }
         }
-        persist_prefs(app);
     }
+    persist_prefs(app);
     Ok(())
 }
 
@@ -271,6 +324,14 @@ fn toggle_visibility(app: &AppHandle) {
     let visible = window.is_visible().unwrap_or(false);
     let minimized = window.is_minimized().unwrap_or(false);
     if visible && !minimized {
+        let mode = app
+            .state::<ManagedState>()
+            .current_mode
+            .lock()
+            .map(|m| *m)
+            .unwrap_or(WidgetMode::Mini);
+        capture_current_resizable_size(app, &window, mode);
+        persist_prefs(app);
         let _ = window.hide();
     } else {
         let _ = window.unminimize();
@@ -355,8 +416,16 @@ fn widget_set_always_on_top(
 }
 
 #[tauri::command]
-fn widget_hide(window: WebviewWindow) -> Result<(), String> {
+fn widget_hide(app: AppHandle, window: WebviewWindow) -> Result<(), String> {
     ensure_trusted_caller(&window)?;
+    let mode = app
+        .state::<ManagedState>()
+        .current_mode
+        .lock()
+        .map(|m| *m)
+        .unwrap_or(WidgetMode::Mini);
+    capture_current_resizable_size(&app, &window, mode);
+    persist_prefs(&app);
     window.hide().map_err(|e| e.to_string())
 }
 
@@ -715,6 +784,7 @@ pub fn run() {
                 prefs: Mutex::new(initial_prefs.clone()),
                 current_mode: Mutex::new(initial_mode),
                 last_move_save: Mutex::new(None),
+                programmatic_resize: AtomicBool::new(true),
             });
 
             let config = app
@@ -741,17 +811,34 @@ pub fn run() {
             apply_frameless_style(&window, initial_mode);
             let (w, h) = match initial_mode {
                 WidgetMode::Pet => initial_prefs.pet_size(),
-                _ => initial_mode.logical_size(),
+                WidgetMode::Full => initial_prefs.full_size(),
+                WidgetMode::Mini => initial_mode.logical_size(),
             };
             let _ = window.set_size(LogicalSize::new(w, h));
             let _ = window.set_always_on_top(initial_prefs.always_on_top);
 
-            // 還原上次位置或貼齊右下角（防多螢幕跑出畫面外）
+            // 還原上次位置或貼齊右下角（先比對多螢幕清單找到上次所在螢幕，避免被拉回主螢幕）
             if let (Some(saved_x), Some(saved_y)) = (initial_prefs.x, initial_prefs.y) {
-                if let (Ok(Some(monitor)), Ok(sz)) = (
-                    window.current_monitor().or_else(|_| window.primary_monitor()),
-                    window.outer_size(),
-                ) {
+                let target_monitor = window
+                    .available_monitors()
+                    .ok()
+                    .and_then(|list| {
+                        list.into_iter().find(|m| {
+                            let wa = m.work_area();
+                            saved_x >= wa.position.x - 40
+                                && saved_x < wa.position.x + wa.size.width as i32
+                                && saved_y >= wa.position.y - 40
+                                && saved_y < wa.position.y + wa.size.height as i32
+                        })
+                    })
+                    .or_else(|| {
+                        window
+                            .current_monitor()
+                            .ok()
+                            .flatten()
+                            .or_else(|| window.primary_monitor().ok().flatten())
+                    });
+                if let (Some(monitor), Ok(sz)) = (target_monitor, window.outer_size()) {
                     let work = monitor.work_area();
                     let (cx, cy) = clamp_to_work_area(
                         saved_x,
@@ -768,6 +855,9 @@ pub fn run() {
             } else {
                 let _ = snap_window_to_corner(&window, "br");
             }
+            app.state::<ManagedState>()
+                .programmatic_resize
+                .store(false, Ordering::SeqCst);
 
             let _ = register_shortcut(app.handle(), &shortcut_to_bind);
             setup_tray(app.handle(), &shortcut_to_bind)?;
@@ -808,44 +898,80 @@ pub fn run() {
                 }
                 WindowEvent::Resized(size) => {
                     let state = app_for_event.state::<ManagedState>();
-                    let is_pet = state
+                    if state.programmatic_resize.load(Ordering::SeqCst)
+                        || size.width == 0
+                        || size.height == 0
+                        || win_for_event.is_minimized().unwrap_or(false)
+                        || !win_for_event.is_visible().unwrap_or(true)
+                    {
+                        return;
+                    }
+                    let mode = state
                         .current_mode
                         .lock()
-                        .map(|m| *m == WidgetMode::Pet)
+                        .map(|m| *m)
+                        .unwrap_or(WidgetMode::Mini);
+                    if mode == WidgetMode::Mini {
+                        return;
+                    }
+                    if mode == WidgetMode::Full && win_for_event.is_maximized().unwrap_or(false) {
+                        return;
+                    }
+                    let scale = win_for_event.scale_factor().unwrap_or(1.0);
+                    let lw = (size.width as f64) / scale;
+                    let lh = (size.height as f64) / scale;
+                    if let Ok(mut prefs) = state.prefs.lock() {
+                        match mode {
+                            WidgetMode::Pet => {
+                                let (cw, ch) = clamp_pet_size(lw, lh);
+                                prefs.pet_width = Some(cw);
+                                prefs.pet_height = Some(ch);
+                            }
+                            WidgetMode::Full => {
+                                let (cw, ch) = clamp_full_size(lw, lh);
+                                prefs.full_width = Some(cw);
+                                prefs.full_height = Some(ch);
+                            }
+                            WidgetMode::Mini => {}
+                        }
+                    }
+                    let should_save = state
+                        .last_move_save
+                        .lock()
+                        .map(|mut last| {
+                            let now = Instant::now();
+                            let ok = last
+                                .map(|t| now.duration_since(t) >= Duration::from_millis(350))
+                                .unwrap_or(true);
+                            if ok {
+                                *last = Some(now);
+                            }
+                            ok
+                        })
                         .unwrap_or(false);
-                    if is_pet {
-                        let scale = win_for_event.scale_factor().unwrap_or(1.0);
-                        let lw = (size.width as f64) / scale;
-                        let lh = (size.height as f64) / scale;
-                        let (cw, ch) = clamp_pet_size(lw, lh);
-                        if let Ok(mut prefs) = state.prefs.lock() {
-                            prefs.pet_width = Some(cw);
-                            prefs.pet_height = Some(ch);
-                        }
-                        let should_save = state
-                            .last_move_save
-                            .lock()
-                            .map(|mut last| {
-                                let now = Instant::now();
-                                let ok = last
-                                    .map(|t| now.duration_since(t) >= Duration::from_millis(350))
-                                    .unwrap_or(true);
-                                if ok {
-                                    *last = Some(now);
-                                }
-                                ok
-                            })
-                            .unwrap_or(false);
-                        if should_save {
-                            persist_prefs(&app_for_event);
-                        }
+                    if should_save {
+                        persist_prefs(&app_for_event);
                     }
                 }
                 WindowEvent::Focused(false) => {
+                    let mode = app_for_event
+                        .state::<ManagedState>()
+                        .current_mode
+                        .lock()
+                        .map(|m| *m)
+                        .unwrap_or(WidgetMode::Mini);
+                    capture_current_resizable_size(&app_for_event, &win_for_event, mode);
                     persist_prefs(&app_for_event);
                 }
                 WindowEvent::CloseRequested { api, .. } => {
                     api.prevent_close();
+                    let mode = app_for_event
+                        .state::<ManagedState>()
+                        .current_mode
+                        .lock()
+                        .map(|m| *m)
+                        .unwrap_or(WidgetMode::Mini);
+                    capture_current_resizable_size(&app_for_event, &win_for_event, mode);
                     persist_prefs(&app_for_event);
                     let _ = win_for_event.hide();
                 }
