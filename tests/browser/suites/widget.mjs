@@ -58,9 +58,22 @@ export async function run({ page, origin }) {
   assert.equal(recordedText?.trim(), 'Ctrl+Shift+Z', '應支援按下組合鍵自訂快捷鍵');
   await page.locator('[data-action="reset-shortcut"]').click();
   assert.equal((await page.locator('[data-action="record-shortcut"]').textContent())?.trim(), 'Alt+Q', '重設應恢復預設 Alt+Q');
+  await page.evaluate(() => {
+    const d = document.querySelector('.w-drawer');
+    if (d) d.scrollTop = d.scrollHeight;
+  });
+  const scrollBeforeUpdate = await page.evaluate(() => document.querySelector('.w-drawer')?.scrollTop || 0);
   await page.locator('[data-action="check-update"]').click();
   const updateMsg = await page.locator('[data-update-msg]').textContent();
   assert.ok(updateMsg && updateMsg.length > 0, '點擊檢查更新應回報狀態');
+  const scrollAfterUpdate = await page.evaluate(() => {
+    const d = document.querySelector('.w-drawer');
+    return d ? { top: d.scrollTop, max: d.scrollHeight - d.clientHeight } : { top: 0, max: 0 };
+  });
+  assert.ok(
+    scrollBeforeUpdate > 0 && scrollAfterUpdate.top >= Math.min(scrollBeforeUpdate, scrollAfterUpdate.max) - 4,
+    `點檢查更新不應跳回頂部（前 ${scrollBeforeUpdate}，後 ${scrollAfterUpdate.top}/${scrollAfterUpdate.max}）`,
+  );
   await page.locator('[data-action="close-settings"]').click();
 
   /* 縮成桌寵極小待機態：驗證緊湊 96px 尺寸、右箭頭 →、展開改為 ⤢ 箭頭、雙擊展開與右上 ⚙ 直達設定 */

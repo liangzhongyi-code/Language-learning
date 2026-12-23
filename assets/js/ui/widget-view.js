@@ -524,6 +524,12 @@ export async function mountWidget(root) {
   }
 
   function render() {
+    const prevDrawer = settingsOpen ? root.querySelector('.w-drawer') : null;
+    const prevDrawerScroll = prevDrawer ? prevDrawer.scrollTop : 0;
+    const wasAtDrawerBottom = Boolean(
+      prevDrawer && prevDrawerScroll > 0 && prevDrawer.scrollTop + prevDrawer.clientHeight >= prevDrawer.scrollHeight - 4,
+    );
+    const prevBodyScroll = root.querySelector('.w-body')?.scrollTop || 0;
     const idleOpacity = state.fadeOnLeave ? state.idleOpacity : 1;
     const shellClass = `w-shell mode-${state.viewMode}${settingsOpen ? ' is-settings-open' : ''}${isHovering ? ' is-hovering' : ''}`;
     root.innerHTML = `
@@ -534,6 +540,14 @@ export async function mountWidget(root) {
       <div class="${shellClass}" style="--w-idle-opacity:${idleOpacity}">
         ${state.viewMode === 'pet' ? renderPetView() : renderMiniView()}
       </div>`;
+    if (settingsOpen && prevDrawerScroll > 0) {
+      const drawer = root.querySelector('.w-drawer');
+      if (drawer) drawer.scrollTop = wasAtDrawerBottom ? drawer.scrollHeight : prevDrawerScroll;
+    }
+    if (prevBodyScroll > 0) {
+      const body = root.querySelector('.w-body');
+      if (body) body.scrollTop = prevBodyScroll;
+    }
   }
 
   /* ── 拖曳無邊框視窗（桌面外殼專用，採 4px 移動門檻避免吃掉點擊與雙擊展開） ── */
