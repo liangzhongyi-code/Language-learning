@@ -50,11 +50,23 @@ fn is_fn_key(key: &str) -> bool {
             | "F10"
             | "F11"
             | "F12"
+            | "F13"
+            | "F14"
+            | "F15"
+            | "F16"
+            | "F17"
+            | "F18"
+            | "F19"
+            | "F20"
+            | "F21"
+            | "F22"
+            | "F23"
+            | "F24"
     )
 }
 
 /// 驗證使用者自訂的快捷鍵字串：
-/// - 允許「Ctrl/Alt/Shift/Super + 主鍵」或單獨功能鍵 F1–F12
+/// - 允許「Ctrl/Alt/Shift/Super + 主鍵」或單獨功能鍵 F1–F24
 /// - 拒絕單按字元／只按 Shift+字元（防打字誤觸）與系統保留鍵（Alt+F4、Ctrl+Alt+Delete）
 pub fn is_valid_shortcut(raw: &str) -> bool {
     if raw.is_empty() || raw.len() > 48 || FORBIDDEN_SHORTCUTS.contains(&raw) {
@@ -316,6 +328,10 @@ mod tests {
         assert!(is_valid_shortcut("Ctrl+Shift+A"));
         assert!(is_valid_shortcut("Alt+Z"));
         assert!(is_valid_shortcut("F9"));
+        assert!(is_valid_shortcut("F13"));
+        assert!(is_valid_shortcut("F24"));
+        assert!(is_valid_shortcut("Ctrl+F13"));
+        assert!(!is_valid_shortcut("F25"));
         assert!(is_valid_shortcut("Ctrl+Alt+1"));
         assert!(!is_valid_shortcut("A"));
         assert!(!is_valid_shortcut("Shift+A"));

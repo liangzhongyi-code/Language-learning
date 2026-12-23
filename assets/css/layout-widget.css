@@ -270,10 +270,10 @@ body[data-page='widget'].is-desktop .w-shell.mode-pet {
 }
 
 .w-pet-mini-btn.primary {
-  flex: 1.35;
   background: var(--accent);
   border-color: var(--accent);
   color: var(--accent-ink);
+  font-size: 12px;
 }
 
 /* ── 迷你學習態頂部工具列（可拖曳視窗） ── */

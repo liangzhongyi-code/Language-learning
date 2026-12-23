@@ -66,11 +66,15 @@ const MODIFIER_ONLY_CODES = new Set([
 
 const FORBIDDEN_SHORTCUTS = new Set(['Alt+F4', 'Ctrl+Alt+Delete']);
 
+function isFnKeyName(key) {
+  return /^(?:F[1-9]|F1[0-9]|F2[0-4])$/.test(key);
+}
+
 function normalizePrimaryKeyCode(code) {
   if (typeof code !== 'string' || !code || MODIFIER_ONLY_CODES.has(code)) return null;
   if (/^Key([A-Z])$/.test(code)) return code.slice(3);
   if (/^Digit([0-9])$/.test(code)) return code.slice(5);
-  if (/^F([1-9]|1[0-2])$/.test(code)) return code;
+  if (isFnKeyName(code)) return code;
   if (Object.prototype.hasOwnProperty.call(SHORTCUT_CODE_MAP, code)) return SHORTCUT_CODE_MAP[code];
   return null;
 }
@@ -83,8 +87,8 @@ export function formatShortcutFromKeyEvent(ev) {
   if (!ev || typeof ev !== 'object') return { ok: false, reason: '無效的按鍵輸入。' };
   if (ev.code === 'Escape' || ev.key === 'Escape') return { ok: false, cancel: true };
   if (MODIFIER_ONLY_CODES.has(ev.code)) return { ok: false, pending: true };
-  const primary = normalizePrimaryKeyCode(ev.code);
-  if (!primary) return { ok: false, reason: '此按鍵不支援，請改用英文字母、數字、方向鍵、空白鍵或 F1–F12。' };
+  const primary = normalizePrimaryKeyCode(ev.code) || (isFnKeyName(ev.key) ? ev.key : null);
+  if (!primary) return { ok: false, reason: '此按鍵不支援，請改用英文字母、數字、方向鍵、空白鍵或 F1–F24。' };
 
   const mods = [];
   if (ev.ctrlKey) mods.push('Ctrl');
@@ -92,9 +96,9 @@ export function formatShortcutFromKeyEvent(ev) {
   if (ev.shiftKey) mods.push('Shift');
   if (ev.metaKey) mods.push('Super');
 
-  const isFnKey = /^F([1-9]|1[0-2])$/.test(primary);
+  const isFnKey = isFnKeyName(primary);
   if (!isFnKey && mods.length === 0) {
-    return { ok: false, reason: '請搭配 Ctrl、Alt 或 Shift（單獨功能鍵限 F1–F12），避免平常打字誤觸。' };
+    return { ok: false, reason: '請搭配 Ctrl、Alt 或 Shift（單獨功能鍵支援 F1–F24），避免平常打字誤觸。' };
   }
   if (!isFnKey && mods.length === 1 && mods[0] === 'Shift') {
     return { ok: false, reason: '只按 Shift＋字元會干擾打字，請加按 Ctrl 或 Alt。' };
@@ -119,7 +123,7 @@ export function isValidShortcutString(raw) {
   const mods = parts.slice(0, -1);
   const validMods = new Set(['Ctrl', 'Alt', 'Shift', 'Super']);
   if (new Set(mods).size !== mods.length || mods.some((m) => !validMods.has(m))) return false;
-  const isFnKey = /^F([1-9]|1[0-2])$/.test(primary);
+  const isFnKey = isFnKeyName(primary);
   const isPrimary = isFnKey
     || /^[A-Z0-9]$/.test(primary)
     || Object.values(SHORTCUT_CODE_MAP).includes(primary);

@@ -48,6 +48,11 @@ export async function run({ page, origin }) {
   await opacityInput.dispatchEvent('change');
   assert.equal((await page.locator('[data-opacity-label]').textContent())?.trim(), '待機透明度 0%', '拖到 0% 應即時更新文字');
   await page.locator('[data-action="record-shortcut"]').click();
+  await page.evaluate(() => {
+    window.dispatchEvent(new KeyboardEvent('keydown', { code: 'F13', key: 'F13', bubbles: true, cancelable: true }));
+  });
+  assert.equal((await page.locator('[data-action="record-shortcut"]').textContent())?.trim(), 'F13', '應支援錄製 F13 功能鍵');
+  await page.locator('[data-action="record-shortcut"]').click();
   await page.keyboard.press('Control+Shift+KeyZ');
   const recordedText = await page.locator('[data-action="record-shortcut"]').textContent();
   assert.equal(recordedText?.trim(), 'Ctrl+Shift+Z', '應支援按下組合鍵自訂快捷鍵');
@@ -58,11 +63,13 @@ export async function run({ page, origin }) {
   assert.ok(updateMsg && updateMsg.length > 0, '點擊檢查更新應回報狀態');
   await page.locator('[data-action="close-settings"]').click();
 
-  /* 縮成桌寵極小待機態：驗證緊湊 96px 尺寸、右箭頭 →、雙擊展開與右上 ⤢ 展開 */
+  /* 縮成桌寵極小待機態：驗證緊湊 96px 尺寸、右箭頭 →、展開改為 ⤢ 箭頭、雙擊展開與右上 ⚙ 直達設定 */
   await page.locator('.w-topbar [data-action="to-pet"]').click();
   await page.waitForSelector('.w-shell.mode-pet');
   const nextArrow = await page.locator('[data-action="pet-next"]').textContent();
   assert.equal(nextArrow?.trim(), '→', '最小模式的下一個按鈕應為右箭頭 →');
+  const expandArrow = await page.locator('.w-pet-actions [data-action="to-mini"]').textContent();
+  assert.equal(expandArrow?.trim(), '⤢', '最小模式的展開按鈕應為箭頭圖樣 ⤢');
   const box = await page.locator('.w-shell.mode-pet').boundingBox();
   assert.ok(box && box.width <= 100 && box.height <= 100, `桌寵待機態尺寸應 <= 100px，實際 ${box?.width}x${box?.height}`);
 
@@ -72,7 +79,8 @@ export async function run({ page, origin }) {
   await page.locator('.w-topbar [data-action="to-pet"]').click();
   await page.waitForSelector('.w-shell.mode-pet');
   await page.locator('.w-pet-expand').click();
-  await page.waitForSelector('.w-shell.mode-mini');
+  await page.waitForSelector('.w-drawer:not([hidden])');
+  await page.locator('[data-action="close-settings"]').click();
 
   /* 驗證桌面外殼橋接：四角貼齊、置頂、開機自啟、拖曳、切桌寵與展開、快捷鍵與隱藏皆正確呼叫指令 */
   await page.addInitScript(() => {
@@ -135,7 +143,7 @@ export async function run({ page, origin }) {
   await page.locator('[data-action="hide-window"]').click();
   await page.locator('.w-drawer [data-action="to-pet"]').click();
   await page.waitForSelector('.w-shell.mode-pet');
-  await page.locator('.w-pet-expand').click();
+  await page.locator('.w-pet-actions [data-action="to-mini"]').click({ force: true });
   await page.waitForSelector('.w-shell.mode-mini');
 
   const calls = await page.evaluate(() => window.__MOCK_CALLS__);

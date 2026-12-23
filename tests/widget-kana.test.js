@@ -137,6 +137,14 @@ test('自訂快捷鍵錄製支援任意合法組合鍵與注音環境下的 even
     formatShortcutFromKeyEvent({ code: 'F9', key: 'F9', ctrlKey: false, altKey: false, shiftKey: false, metaKey: false }),
     { ok: true, shortcut: 'F9' },
   );
+  assert.deepEqual(
+    formatShortcutFromKeyEvent({ code: 'F13', key: 'F13', ctrlKey: false, altKey: false, shiftKey: false, metaKey: false }),
+    { ok: true, shortcut: 'F13' },
+  );
+  assert.deepEqual(
+    formatShortcutFromKeyEvent({ code: 'F24', key: 'F24', ctrlKey: true, altKey: false, shiftKey: false, metaKey: false }),
+    { ok: true, shortcut: 'Ctrl+F24' },
+  );
   assert.equal(formatShortcutFromKeyEvent({ code: 'ControlLeft', ctrlKey: true }).pending, true);
   assert.equal(formatShortcutFromKeyEvent({ code: 'Escape', key: 'Escape' }).cancel, true);
   assert.equal(formatShortcutFromKeyEvent({ code: 'KeyA', key: 'a' }).ok, false);
@@ -145,6 +153,9 @@ test('自訂快捷鍵錄製支援任意合法組合鍵與注音環境下的 even
 
   assert.equal(isValidShortcutString('Ctrl+Alt+Space'), true);
   assert.equal(isValidShortcutString('F8'), true);
+  assert.equal(isValidShortcutString('F13'), true);
+  assert.equal(isValidShortcutString('F24'), true);
+  assert.equal(isValidShortcutString('F25'), false);
   assert.equal(isValidShortcutString('Alt+F4'), false);
   assert.equal(isValidShortcutString('A'), false);
 });

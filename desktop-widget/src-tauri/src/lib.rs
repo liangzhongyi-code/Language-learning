@@ -359,7 +359,7 @@ fn widget_set_shortcut(
 ) -> Result<(), String> {
     ensure_trusted_caller(&window)?;
     if !is_valid_shortcut(&shortcut) {
-        return Err("不支援此快捷鍵組合，請搭配 Ctrl / Alt 或使用 F1–F12。".into());
+        return Err("不支援此快捷鍵組合，請搭配 Ctrl / Alt 或使用 F1–F24。".into());
     }
     let state = app.state::<ManagedState>();
     let prev = state.prefs.lock().map_err(|_| "讀取設定失敗")?.shortcut.clone();
@@ -814,5 +814,18 @@ mod acl_tests {
                 "非白名單網域不可呼叫 {cmd}"
             );
         }
+
+        assert!(
+            "F13"
+                .parse::<tauri_plugin_global_shortcut::Shortcut>()
+                .is_ok(),
+            "F13 應可被 Tauri GlobalShortcut 解析"
+        );
+        assert!(
+            "F24"
+                .parse::<tauri_plugin_global_shortcut::Shortcut>()
+                .is_ok(),
+            "F24 應可被 Tauri GlobalShortcut 解析"
+        );
     }
 }
