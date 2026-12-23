@@ -13,6 +13,8 @@ import {
   nextLockedGroup,
   unlockNextGroup,
   toggleGroupUnlock,
+  toggleWordLevel,
+  wordLevelLabel,
   itemWeight,
   pickWeightedItem,
   buildKanaQuestion,
@@ -126,6 +128,36 @@ test('設定與進度正規化支援全版本向下相容，損壞或非法值�
   assert.deepEqual(fallback.unlockedGroups, ['a']);
   assert.equal(fallback.content, 'kana');
   assert.equal(fallback.viewMode, 'mini');
+});
+
+test('單字級別支援 N5–N1 複選（至少保留一級）與待複習／收藏篩選，舊設定自動補齊預設值', () => {
+  assert.equal(wordLevelLabel(1), 'N5');
+  assert.equal(wordLevelLabel(2), 'N4');
+  assert.equal(wordLevelLabel(5), 'N1');
+  assert.deepEqual(toggleWordLevel([1], 1), [1]);
+  assert.deepEqual(toggleWordLevel([1], 2), [1, 2]);
+  assert.deepEqual(toggleWordLevel([1, 2], 1), [2]);
+
+  const multiLevel = [
+    { id: 'ja-w-1', target: '雨', reading: 'あめ', zh: '雨', level: 1 },
+    { id: 'ja-w-2', target: '経験', reading: 'けいけん', zh: '經驗', level: 2 },
+    { id: 'ja-w-3', target: '環境', reading: 'かんきょう', zh: '環境', level: 3 },
+  ];
+  const allPool = buildWidgetWordPool(multiLevel, ['ja-w-3'], { favoriteIds: ['ja-w-2'], filter: 'all' });
+  assert.equal(allPool[0].id, 'ja-w-3');
+  assert.equal(allPool[0].levelLabel, 'N3');
+  assert.equal(allPool[1].id, 'ja-w-2');
+  assert.equal(allPool[1].isFav, true);
+
+  const duePool = buildWidgetWordPool(multiLevel, ['ja-w-3'], { favoriteIds: ['ja-w-2'], filter: 'due' });
+  assert.deepEqual(duePool.map((w) => w.id), ['ja-w-3']);
+
+  const favPool = buildWidgetWordPool(multiLevel, ['ja-w-3'], { favoriteIds: ['ja-w-2'], filter: 'fav' });
+  assert.deepEqual(favPool.map((w) => w.id), ['ja-w-2']);
+
+  const legacyNorm = normalizeWidgetState({ content: 'words' });
+  assert.deepEqual(legacyNorm.wordLevels, [1]);
+  assert.equal(legacyNorm.wordFilter, 'all');
 });
 
 test('自訂快捷鍵錄製支援任意合法組合鍵與注音環境下的 event.code，並擋掉單字元與系統保留鍵', () => {

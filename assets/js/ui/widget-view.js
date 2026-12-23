@@ -10,6 +10,8 @@ import { loadWords } from '../data/catalog.js';
 import {
   WIDGET_KANA_GROUPS,
   WIDGET_CYCLE_OPTIONS,
+  WIDGET_WORD_LEVELS,
+  WIDGET_WORD_LEVEL_LABELS,
   DEFAULT_WIDGET_SHORTCUT,
   buildWidgetKanaEntries,
   filterWidgetKana,
@@ -19,6 +21,7 @@ import {
   nextLockedGroup,
   unlockNextGroup,
   toggleGroupUnlock,
+  toggleWordLevel,
   pickWeightedItem,
   buildKanaQuestion,
   buildWidgetWordPool,
@@ -84,9 +87,12 @@ export async function mountWidget(root) {
   const allKanaEntries = buildWidgetKanaEntries(KANA_DATA);
   let state = loadState();
   let desktop = await getDesktopState();
-  let n5Words = [];
+  const levelWordCache = new Map();
+  let wordPool = [];
   let dueWordIds = [];
-  let wordsLoaded = false;
+  let favoriteWordIds = [];
+  let wordsLoading = false;
+  let metaLoaded = false;
 
   let readIndex = 0;
   let currentQuestion = null;
@@ -126,9 +132,9 @@ export async function mountWidget(root) {
   }
 
   async function reloadWordsIfNeeded() {
-    if (!wordsLoaded) return;
-    wordsLoaded = false;
-    await ensureWordsLoaded();
+    metaLoaded = false;
+    if (state.content !== 'words') return;
+    await ensureWordsLoaded({ forceMeta: true });
     render();
   }
 
@@ -348,44 +354,69 @@ export async function mountWidget(root) {
     }
   }
 
+  async function loadWordLevelCached(level) {
+    if (levelWordCache.has(level)) return levelWordCache.get(level);
+    const rows = await loadWords('ja', { level });
+    levelWordCache.set(level, rows);
+    return rows;
+  }
+
   /**
-   * 讀取 N5 單字與本機 IndexedDB 的今日待複習 ID，無縫銜接 50 音之後的學習。
+   * 讀取本機 IndexedDB 的今日待複習與收藏單字 ID，並按需載入勾選的 N5–N1 級別。
+   * 切到「待複習」或「收藏」篩選時自動補齊全部 5 級，確保跨級別的待複習與收藏詞都能出現。
    */
-  async function ensureWordsLoaded() {
-    if (wordsLoaded) return;
-    wordsLoaded = true;
+  async function ensureWordsLoaded({ forceMeta = false } = {}) {
+    wordsLoading = true;
     try {
-      const [words, due] = await Promise.all([
-        loadWords('ja', { level: 1 }),
-        loadDueWordIds(),
-      ]);
-      dueWordIds = due;
-      n5Words = buildWidgetWordPool(words, dueWordIds);
+      if (!metaLoaded || forceMeta) {
+        const meta = await loadLearningWordMeta();
+        dueWordIds = meta.dueIds;
+        favoriteWordIds = meta.favIds;
+        metaLoaded = true;
+      }
+      const needAllLevels = (state.wordFilter === 'due' && dueWordIds.length > 0)
+        || (state.wordFilter === 'fav' && favoriteWordIds.length > 0);
+      const targetLevels = needAllLevels ? [...WIDGET_WORD_LEVELS] : state.wordLevels;
+      const chunks = await Promise.all(targetLevels.map((lv) => loadWordLevelCached(lv)));
+      const combined = chunks.flat();
+      wordPool = buildWidgetWordPool(combined, dueWordIds, {
+        favoriteIds: favoriteWordIds,
+        filter: state.wordFilter,
+      });
     } catch {
-      n5Words = [];
+      wordPool = [];
+    } finally {
+      wordsLoading = false;
     }
   }
 
-  async function loadDueWordIds() {
+  async function loadLearningWordMeta() {
     try {
       const store = getLearningStore();
       await store.ready();
-      const snap = await store.querySnapshot({ stores: ['itemStates'] });
+      const snap = await store.querySnapshot({ stores: ['itemStates', 'books'] });
       const now = Date.now();
-      const ids = [];
+      const dueIds = [];
       for (const row of Object.values(snap?.itemStates || {})) {
         if (row?.lang === 'ja' && typeof row.itemId === 'string' && row.itemId.startsWith('ja-w-') && Number(row.dueAt) <= now) {
-          ids.push(row.itemId);
+          dueIds.push(row.itemId);
         }
       }
-      return ids;
+      const favSet = new Set();
+      for (const book of Object.values(snap?.books || {})) {
+        if (!Array.isArray(book?.wordIds)) continue;
+        for (const id of book.wordIds) {
+          if (typeof id === 'string' && id.startsWith('ja-w-')) favSet.add(id);
+        }
+      }
+      return { dueIds, favIds: [...favSet] };
     } catch {
-      return [];
+      return { dueIds: [], favIds: [] };
     }
   }
 
   function activePool() {
-    if (state.content === 'words') return n5Words;
+    if (state.content === 'words') return wordPool;
     return filterWidgetKana(allKanaEntries, {
       unlockedGroups: state.unlockedGroups,
       script: state.script,
@@ -511,7 +542,9 @@ export async function mountWidget(root) {
       ? (item?.reading && item.reading !== item.target ? item.reading : '')
       : (item?.pairGlyph ? `${item.pairGlyph} · ${item.romaji}` : (item?.romaji || 'a'));
     const sub = isWord ? (item?.zh || '載入中…') : '';
-    const badge = isWord ? (item?.isDue ? '待複習' : 'N5') : (state.muted ? '靜音' : '50音');
+    const badge = isWord
+      ? (item?.isDue ? '待複習' : (item?.levelLabel || 'N5'))
+      : (state.muted ? '靜音' : '50音');
     return `
       <div class="w-pet" data-drag-handle>
         ${renderResizeHandles()}
@@ -528,7 +561,17 @@ export async function mountWidget(root) {
   }
 
   function renderGroupBar() {
-    if (state.content !== 'kana') return '';
+    if (state.content === 'words') {
+      const selectedSet = new Set(state.wordLevels);
+      return `<div class="w-groups" aria-label="單字級別與篩選">
+        <button type="button" class="w-gchip${state.wordFilter === 'due' ? ' is-on' : ''}" data-word-filter="due" title="只練今日待複習單字">待複習${dueWordIds.length > 0 ? ` ${dueWordIds.length}` : ''}</button>
+        <button type="button" class="w-gchip${state.wordFilter === 'fav' ? ' is-on' : ''}" data-word-filter="fav" title="只練收藏與單字簿詞彙">★收藏${favoriteWordIds.length > 0 ? ` ${favoriteWordIds.length}` : ''}</button>
+        ${WIDGET_WORD_LEVELS.map((lv) => {
+          const on = state.wordFilter === 'all' && selectedSet.has(lv);
+          return `<button type="button" class="w-gchip${on ? ' is-on' : ''}" data-word-level="${lv}" title="切換 ${WIDGET_WORD_LEVEL_LABELS[lv]} 單字">${WIDGET_WORD_LEVEL_LABELS[lv]}</button>`;
+        }).join('')}
+      </div>`;
+    }
     const unlockedSet = new Set(state.unlockedGroups);
     return `<div class="w-groups" aria-label="50 音分組">
       ${WIDGET_KANA_GROUPS.map((g) => {
@@ -551,19 +594,39 @@ export async function mountWidget(root) {
     </div>`;
   }
 
+  function renderEmptyWordState() {
+    if (wordsLoading) {
+      return `<div class="w-read-card"><div class="w-pair-line">正在載入單字題庫…</div></div>`;
+    }
+    const msg = state.wordFilter === 'due'
+      ? '目前沒有今日待複習單字'
+      : state.wordFilter === 'fav'
+        ? '目前尚未收藏任何日文單字'
+        : '目前沒有符合條件的單字';
+    return `<div class="w-read-card">
+      <div class="w-pair-line">${esc(msg)}</div>
+      <button type="button" class="w-action-btn primary" data-action="word-reset-filter">切回已選級別單字</button>
+    </div>`;
+  }
+
   function renderReadTab() {
     const pool = activePool();
     const item = currentReadItem();
     if (!item) {
-      return `<div class="w-read-card"><div class="w-pair-line">正在載入題庫…</div></div>`;
+      return state.content === 'words'
+        ? renderEmptyWordState()
+        : `<div class="w-read-card"><div class="w-pair-line">正在載入題庫…</div></div>`;
     }
     const isWord = state.content === 'words';
     const counter = `${readIndex + 1} / ${pool.length}`;
     if (isWord) {
+      const tag = item.isDue
+        ? `<span class="w-due-tag">待複習 · ${esc(item.levelLabel)}</span>`
+        : `${esc(item.levelLabel)} 單字${item.isFav ? ' ★' : ''}`;
       return `
         <div class="w-read-card">
           <div class="w-read-meta">
-            <span>${item.isDue ? '<span class="w-due-tag">今日待複習</span>' : 'N5 單字'}</span>
+            <span>${tag}</span>
             <span>${counter}</span>
           </div>
           <div class="w-big-glyph is-word" data-action="speak-current" title="點擊發音">${esc(item.target)}</div>
@@ -609,7 +672,9 @@ export async function mountWidget(root) {
     if (!currentQuestion) nextQuestion({ speakAudio: false });
     const q = currentQuestion;
     if (!q) {
-      return `<div class="w-read-card"><div class="w-pair-line">正在準備題目…</div></div>`;
+      return state.content === 'words'
+        ? renderEmptyWordState()
+        : `<div class="w-read-card"><div class="w-pair-line">正在準備題目…</div></div>`;
     }
     const isWord = q.kind === 'words';
     const st = state.content === 'kana'
@@ -617,7 +682,7 @@ export async function mountWidget(root) {
       : null;
     const progressHint = st
       ? `進度 ${st.practiced}/${st.total} · 正確率 ${st.accuracy}%`
-      : (q.item.isDue ? '優先複習到期單字' : 'N5 單字四選一');
+      : (q.item.isDue ? `待複習 · ${q.item.levelLabel}` : `${q.item.levelLabel} 單字四選一`);
     const feedbackCls = answered ? (answered.correct ? 'w-feedback ok' : 'w-feedback bad') : 'w-feedback';
     const feedbackText = answered
       ? (answered.correct
@@ -775,7 +840,7 @@ export async function mountWidget(root) {
         <div class="w-brand">
           <div class="w-seg" role="group" aria-label="學習內容">
             <button type="button" data-content="kana" aria-pressed="${state.content === 'kana'}">50音</button>
-            <button type="button" data-content="words" aria-pressed="${state.content === 'words'}">N5詞</button>
+            <button type="button" data-content="words" aria-pressed="${state.content === 'words'}">單字</button>
           </div>
         </div>
         <div class="w-tools">
@@ -794,7 +859,7 @@ export async function mountWidget(root) {
         </div>
         ${state.content === 'kana'
           ? `<button type="button" class="w-script-btn" data-action="cycle-script" title="切換平假名／片假名／混合">${esc(nextScript)}</button>`
-          : `<span class="w-script-btn">${dueWordIds.length > 0 ? `待複習 ${dueWordIds.length}` : `共 ${n5Words.length} 詞`}</span>`}
+          : `<span class="w-script-btn">${wordsLoading ? '載入中…' : `共 ${wordPool.length} 詞`}</span>`}
       </div>
 
       ${renderGroupBar()}
@@ -918,6 +983,37 @@ export async function mountWidget(root) {
       return;
     }
 
+    const wordLevel = target.dataset.wordLevel;
+    if (wordLevel) {
+      const lv = Number(wordLevel);
+      const nextLevels = state.wordFilter !== 'all'
+        ? [lv]
+        : toggleWordLevel(state.wordLevels, lv);
+      readIndex = 0;
+      state = normalizeWidgetState({ ...state, wordLevels: nextLevels, wordFilter: 'all' });
+      saveState(state);
+      render();
+      await ensureWordsLoaded();
+      nextQuestion({ speakAudio: false });
+      restartCycleTimer();
+      render();
+      return;
+    }
+
+    const wordFilter = target.dataset.wordFilter;
+    if (wordFilter) {
+      const nextFilter = state.wordFilter === wordFilter ? 'all' : wordFilter;
+      readIndex = 0;
+      state = normalizeWidgetState({ ...state, wordFilter: nextFilter });
+      saveState(state);
+      render();
+      await ensureWordsLoaded({ forceMeta: true });
+      nextQuestion({ speakAudio: false });
+      restartCycleTimer();
+      render();
+      return;
+    }
+
     const snap = target.dataset.snap;
     if (snap) {
       const cornerLabels = { tl: '左上角', tr: '右上角', bl: '左下角', br: '右下角' };
@@ -1030,6 +1126,13 @@ export async function mountWidget(root) {
       if (currentQuestion) say(currentQuestion.speakText);
     } else if (action === 'quiz-next') {
       nextQuestion();
+      render();
+    } else if (action === 'word-reset-filter') {
+      readIndex = 0;
+      state = normalizeWidgetState({ ...state, wordFilter: 'all' });
+      saveState(state);
+      await ensureWordsLoaded();
+      nextQuestion({ speakAudio: false });
       render();
     } else if (action === 'unlock-next') {
       const nextGroups = unlockNextGroup(state.unlockedGroups);

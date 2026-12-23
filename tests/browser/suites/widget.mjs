@@ -34,8 +34,27 @@ export async function run({ page, origin }) {
   const fb = await page.locator('.w-feedback').textContent();
   assert.ok(fb && (fb.includes('✓') || fb.includes('✗')), '作答後應顯示對錯回饋');
 
-  /* 無縫切換至 N5 單字 */
+  /* 無縫切換至完整日文單字（N5–N1 ＋ 待複習 ＋ 收藏） */
   await page.locator('[data-content="words"]').click();
+  await page.waitForSelector('.w-quiz-main.is-word');
+  assert.equal(await page.locator('[data-word-level]').count(), 5, '單字模式應顯示 N5–N1 共 5 個級別膠囊');
+  assert.equal(await page.locator('[data-word-filter="due"]').count(), 1, '應顯示待複習篩選膠囊');
+  assert.equal(await page.locator('[data-word-filter="fav"]').count(), 1, '應顯示收藏篩選膠囊');
+
+  /* 切換至 N4 並確認題庫動態載入擴充 */
+  const n5CountText = await page.locator('.w-script-btn').textContent();
+  await page.locator('[data-word-level="2"]').click();
+  await page.waitForFunction((prev) => {
+    const t = document.querySelector('.w-script-btn')?.textContent || '';
+    return t.includes('共') && t !== prev;
+  }, n5CountText);
+  const n5n4CountText = await page.locator('.w-script-btn').textContent();
+  assert.ok(n5n4CountText && n5n4CountText.includes('1347'), `勾選 N5+N4 應合併為 1347 詞，實際 ${n5n4CountText}`);
+
+  /* 點空收藏篩選應顯示安全空狀態並可一鍵切回 */
+  await page.locator('[data-word-filter="fav"]').click();
+  await page.waitForSelector('[data-action="word-reset-filter"]');
+  await page.locator('[data-action="word-reset-filter"]').click();
   await page.waitForSelector('.w-quiz-main.is-word');
 
   /* 開啟設定抽屜檢查 0% 透明度、自訂快捷鍵錄製與檢查更新 */

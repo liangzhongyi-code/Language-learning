@@ -34,7 +34,32 @@ export const WIDGET_SCRIPTS = Object.freeze(['hiragana', 'katakana', 'mixed']);
 export const WIDGET_QUIZ_MODES = Object.freeze(['glyph-to-romaji', 'romaji-to-glyph', 'audio-to-glyph']);
 export const WIDGET_CYCLE_OPTIONS = Object.freeze([0, 15, 30, 60]);
 export const WIDGET_VIEW_MODES = Object.freeze(['pet', 'mini']);
+export const WIDGET_WORD_LEVELS = Object.freeze([1, 2, 3, 4, 5]);
+export const WIDGET_WORD_LEVEL_LABELS = Object.freeze({ 1: 'N5', 2: 'N4', 3: 'N3', 4: 'N2', 5: 'N1' });
+export const WIDGET_WORD_FILTERS = Object.freeze(['all', 'due', 'fav']);
 export const DEFAULT_WIDGET_SHORTCUT = 'Alt+Q';
+
+export function wordLevelLabel(level) {
+  if (typeof level === 'string' && /^N[1-5]$/.test(level)) return level;
+  return WIDGET_WORD_LEVEL_LABELS[Number(level)] || 'N5';
+}
+
+/**
+ * 切換單字級別啟用狀態（N5–N1），至少保留一個級別避免題庫為空。
+ */
+export function toggleWordLevel(wordLevels, level) {
+  const num = Number(level);
+  if (!WIDGET_WORD_LEVELS.includes(num)) return wordLevels;
+  const set = new Set((wordLevels || [1]).map(Number).filter((n) => WIDGET_WORD_LEVELS.includes(n)));
+  if (!set.size) set.add(1);
+  if (set.has(num)) {
+    if (set.size <= 1) return WIDGET_WORD_LEVELS.filter((n) => set.has(n));
+    set.delete(num);
+  } else {
+    set.add(num);
+  }
+  return WIDGET_WORD_LEVELS.filter((n) => set.has(n));
+}
 
 const SHORTCUT_CODE_MAP = Object.freeze({
   Space: 'Space',
@@ -221,6 +246,11 @@ export function normalizeWidgetState(raw) {
       progress[key] = normalizeEntryProgress(val);
     }
   }
+  const validLevels = Array.isArray(obj.wordLevels)
+    ? WIDGET_WORD_LEVELS.filter((n) => obj.wordLevels.map(Number).includes(n))
+    : [];
+  const wordLevels = validLevels.length ? validLevels : [1];
+  const wordFilter = WIDGET_WORD_FILTERS.includes(obj.wordFilter) ? obj.wordFilter : 'all';
   return {
     schemaVersion: WIDGET_SCHEMA_VERSION,
     content: WIDGET_CONTENTS.includes(obj.content) ? obj.content : 'kana',
@@ -228,6 +258,8 @@ export function normalizeWidgetState(raw) {
     script: WIDGET_SCRIPTS.includes(obj.script) ? obj.script : 'hiragana',
     quizMode: WIDGET_QUIZ_MODES.includes(obj.quizMode) ? obj.quizMode : 'glyph-to-romaji',
     unlockedGroups,
+    wordLevels,
+    wordFilter,
     muted: obj.muted === true,
     autoAdvance: obj.autoAdvance !== false,
     cycleSeconds,
@@ -404,23 +436,37 @@ export function buildKanaQuestion(pool, item, { mode = 'glyph-to-romaji', rng = 
 }
 
 /**
- * 整理 N5 單字池，將今日待複習 ID 標記並排在最前。
+ * 整理日文單字池（支援 N5–N1、今日待複習與收藏篩選），待複習詞優先排最前。
  */
-export function buildWidgetWordPool(words, dueWordIds = []) {
+export function buildWidgetWordPool(words, dueWordIds = [], { favoriteIds = [], filter = 'all' } = {}) {
   const dueSet = new Set(dueWordIds || []);
-  return (words || [])
+  const favSet = new Set(favoriteIds || []);
+  const mapped = (words || [])
     .filter((w) => w && w.id && w.target && w.zh)
-    .map((w) => ({
-      id: w.id,
-      target: w.target,
-      reading: w.reading || w.target,
-      romaji: w.romaji || '',
-      zh: w.zh,
-      category: w.category || '',
-      level: w.level || 'N5',
-      isDue: dueSet.has(w.id),
-    }))
-    .sort((a, b) => Number(b.isDue) - Number(a.isDue));
+    .map((w) => {
+      const levelNum = Number.isInteger(w.level) ? w.level : ({ N5: 1, N4: 2, N3: 3, N2: 4, N1: 5 }[w.level] || 1);
+      return {
+        id: w.id,
+        target: w.target,
+        reading: w.reading || w.target,
+        romaji: w.romaji || '',
+        zh: w.zh,
+        category: w.category || '',
+        level: levelNum,
+        levelLabel: wordLevelLabel(levelNum),
+        isDue: dueSet.has(w.id),
+        isFav: favSet.has(w.id),
+      };
+    });
+  const filtered = filter === 'due'
+    ? mapped.filter((w) => w.isDue)
+    : filter === 'fav'
+      ? mapped.filter((w) => w.isFav)
+      : mapped;
+  return filtered.sort((a, b) => (
+    Number(b.isDue) - Number(a.isDue)
+    || Number(b.isFav) - Number(a.isFav)
+  ));
 }
 
 /**
