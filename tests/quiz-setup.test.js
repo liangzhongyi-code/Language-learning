@@ -10,7 +10,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { sessionCount, countChip, scopeState, scopeTotals, strandedReason } from '../assets/js/core/quiz-setup.js';
+import { sessionCount, countChip, resolveQuizCount, clampCustomCount, scopeState, scopeTotals, strandedReason } from '../assets/js/core/quiz-setup.js';
 
 const MIN_POOL = 4;
 
@@ -29,6 +29,24 @@ test('題庫比選的題數小時，顯示與實際一起退到「全部」', ()
 test('明確選了「全部」就跟著上限走', () => {
   assert.equal(sessionCount({ useAll: true, count: 10, limit: 7608 }), 7608);
   assert.equal(countChip({ useAll: true, count: 10, limit: 7608 }), 'all');
+});
+
+test('resolveQuizCount：支援不限題數、全部與允許重複抽題的自訂大題數', () => {
+  assert.deepEqual(resolveQuizCount({ countMode: 'unlimited', count: 10, limit: 5, allowRepeat: true }), {
+    unlimited: true, count: null, chip: 'unlimited',
+  });
+  assert.deepEqual(resolveQuizCount({ countMode: 'fixed', count: 20, limit: 5, allowRepeat: true }), {
+    unlimited: false, count: 20, chip: 20,
+  });
+  assert.deepEqual(resolveQuizCount({ countMode: 'fixed', count: 20, limit: 5, allowRepeat: false }), {
+    unlimited: false, count: 5, chip: 'all',
+  });
+  assert.deepEqual(resolveQuizCount({ countMode: 'all', count: 10, limit: 15, allowRepeat: true }), {
+    unlimited: false, count: 15, chip: 'all',
+  });
+  assert.equal(clampCustomCount(0, 10), 10);
+  assert.equal(clampCustomCount(999, 10), 500);
+  assert.equal(clampCustomCount(35, 10), 35);
 });
 
 test('切一次小範圍再切回來，使用者選的題數要回得去', () => {

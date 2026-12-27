@@ -143,5 +143,66 @@ export function createQuizService({ store, lang, now = Date.now }) {
       } });
   }
 
-  return { start, resume, listActive, submit };
+  /**
+   * 無限連刷模式單題入帳：直接透過共用 reviewChanges 寫入 reviewEvents、itemStates、
+   * stats、dailyLedger、studyCalendar 與 achievements，不建立固定題面的 active session。
+   */
+  async function submitUnlimited({ sessionId, entryId, source, question, response, reviewId, answeredAt = now(), kanjiMode = 'show', hintUsed = false }) {
+    if (!SOURCES.includes(source) || !question?.sourceId) fail('INVALID_DATA', '題目資料不完整，無法保存。');
+    const q = clone(question);
+    if (q.kind === 'cloze') { q.submitted = false; q.filled = null; }
+    else q.answeredIndex = null;
+    answer({ questions: [q] }, 0, clone(response));
+    return store.commit({
+      operationId: `quiz-unlimited-${reviewId}`,
+      async load(repo) {
+        return { context: await loadReviewContext(repo, { sourceId: q.sourceId, sessionId, statsKey: `${lang}:${source}` }) };
+      },
+      build(rows, meta) {
+        const old = rows.context.sessionEvents.find((e) => e.reviewId === reviewId);
+        if (old) return { changes: [], value: { replay: true, correct: old.correct } };
+        const event = createReviewEvent({
+          sessionId,
+          entryId,
+          planId: null,
+          question: q,
+          lang,
+          source,
+          now: answeredAt,
+          reviewId,
+          answerContext: { submitted: true, kanjiMode, hintUsed },
+        });
+        const { applied, changes } = reviewChanges({ event, context: rows.context, timeZone: meta.timeZone, now: answeredAt });
+        changes.push({ store: 'stats', key: applied.scopeKey, value: applied.statsScope });
+        return { changes, value: { correct: applied.event.correct } };
+      },
+    });
+  }
+
+  /**
+   * 無限連刷模式按「結束並看結果」時補記完成一局（至少答過 1 題才呼叫）。
+   * 嚴守 stats schema：僅保留 answered／correct／sessions 三個欄位。
+   */
+  async function finishUnlimited({ source, sessionId }) {
+    if (!SOURCES.includes(source)) return;
+    const scopeKey = `${lang}:${source}`;
+    await store.commit({
+      stores: ['stats'],
+      operationId: `quiz-unlimited-finish-${sessionId}`,
+      build(rows) {
+        const cur = rows.stats[scopeKey] || { answered: 0, correct: 0, sessions: 0 };
+        return [{
+          store: 'stats',
+          key: scopeKey,
+          value: {
+            answered: cur.answered || 0,
+            correct: cur.correct || 0,
+            sessions: (cur.sessions || 0) + 1,
+          },
+        }];
+      },
+    });
+  }
+
+  return { start, resume, listActive, submit, submitUnlimited, finishUnlimited };
 }

@@ -10,9 +10,9 @@ import assert from 'node:assert/strict';
 
 import { kana } from '../assets/js/data/ja/kana.js';
 import {
-  KANA_SCRIPTS, KANA_GROUPS, KANA_GROUP_KEYS, KANA_SCRIPT_KEYS, kanaEntries, kanaFilter, kanaGroupOf, kanaNote,
+  KANA_SCRIPTS, KANA_GROUPS, KANA_GROUP_KEYS, KANA_SCRIPT_KEYS, expandKanaGroups, kanaEntries, kanaFilter, kanaGroupOf, kanaNote,
 } from '../assets/js/core/kana-quiz.js';
-import { buildSession, poolOf, kindOf, hasKanaVersion, answer, isCorrect } from '../assets/js/core/quiz-engine.js';
+import { buildSession, drawNextQuestion, poolOf, kindOf, hasKanaVersion, answer, isCorrect } from '../assets/js/core/quiz-engine.js';
 import { summarize } from '../assets/js/core/stats.js';
 
 /**
@@ -45,11 +45,42 @@ test('三種模式齊全：平假名、片假名、混合', () => {
   assert.deepEqual(KANA_SCRIPT_KEYS, ['hiragana', 'katakana', 'mixed']);
 });
 
-test('範圍不重疊也不遺漏，104 個假名各屬一組', () => {
+test('範圍不重疊也不遺漏，104 個假名各屬一組，並支援舊版三行鍵值向下相容', () => {
   const counts = Object.fromEntries(KANA_GROUP_KEYS.map((key) => [key, kana.filter((k) => kanaGroupOf(k) === key).length]));
-  assert.deepEqual(counts, { 'seion-1': 15, 'seion-2': 15, 'seion-3': 16, dakuon: 20, handakuon: 5, youon: 33 });
+  assert.deepEqual(counts, {
+    a: 5, ka: 5, sa: 5, ta: 5, na: 5, ha: 5, ma: 5, yarawa: 11,
+    dakuon: 20, handakuon: 5, youon: 33,
+  });
   assert.equal(Object.values(counts).reduce((a, b) => a + b, 0), kana.length);
   for (const group of KANA_GROUPS) assert.ok(group.label && group.note, `${group.key} 要有給初學者看的說明`);
+  assert.deepEqual(expandKanaGroups(['seion-1']), ['a', 'ka', 'sa']);
+  assert.deepEqual(expandKanaGroups(['seion-2', 'seion-3']), ['ta', 'na', 'ha', 'ma', 'yarawa']);
+});
+
+test('單一行（如 あ行 5 字）允許循環抽滿大於題池的題數，且相鄰兩題不重複', () => {
+  const s = session({ kanaGroups: ['a'], count: 20, allowRepeat: true, rng: seeded(17) });
+  assert.equal(s.questions.length, 20);
+  for (let i = 1; i < s.questions.length; i += 1) {
+    assert.notEqual(s.questions[i].sourceId, s.questions[i - 1].sourceId, `第 ${i + 1} 題不可與前一題相同`);
+  }
+  const allowed = new Set(['a', 'i', 'u', 'e', 'o']);
+  for (const q of s.questions) {
+    assert.ok(q.options.every((o) => allowed.has(o.text)));
+  }
+});
+
+test('不限題數模式 drawNextQuestion 連續抽題避開上一題並維持四選一完整規則', () => {
+  const rng = seeded(23);
+  let prevId = null;
+  for (let i = 0; i < 15; i += 1) {
+    const q = drawNextQuestion({
+      lang: 'ja', kana, source: 'kana', kanaScript: 'hiragana', kanaGroups: ['a'],
+      direction: 'target2zh', excludeId: prevId, rng,
+    });
+    assert.equal(q.options.length, 4);
+    if (prevId) assert.notEqual(q.sourceId, prevId, '無限連刷不應連續兩題重複同一假名');
+    prevId = q.sourceId;
+  }
 });
 
 test('平假名與片假名分開成兩筆，id 合法、唯一且互不共用', () => {

@@ -10,7 +10,9 @@
 
 import {
   buildSession,
+  drawNextQuestion,
   answer,
+  isCorrect,
   poolOf,
   progressPercent,
   isAnswered,
@@ -26,11 +28,28 @@ import {
   buildItemWeights,
   frequencySummary,
 } from '../core/quiz-frequency.js';
-import { sessionCount, countChip, scopeState, scopeTotals, strandedReason } from '../core/quiz-setup.js';
+import {
+  resolveQuizCount,
+  clampCustomCount,
+  CUSTOM_COUNT_MIN,
+  CUSTOM_COUNT_MAX,
+  scopeState,
+  scopeTotals,
+  strandedReason,
+} from '../core/quiz-setup.js';
 import { issueReportOf, encodeIssueCode } from '../core/issue-code.js';
 import { levelLabel, levelsOf } from '../data/shared/levels.js';
 import { JLPT_KIND_KEYS, jlptKindKeyOf, jlptKindsAt } from '../core/jlpt-mondai.js';
-import { KANA_SCRIPTS, KANA_SCRIPT_KEYS, KANA_SCRIPT_LABEL, KANA_GROUPS, KANA_GROUP_KEYS, kanaEntries, kanaFilter } from '../core/kana-quiz.js';
+import {
+  KANA_SCRIPTS,
+  KANA_SCRIPT_KEYS,
+  KANA_SCRIPT_LABEL,
+  KANA_GROUPS,
+  KANA_GROUP_KEYS,
+  KANA_SEION_GROUP_KEYS,
+  kanaEntries,
+  kanaFilter,
+} from '../core/kana-quiz.js';
 import { COMBO_RULES, COMBO_RULE_KEYS, comboEntries, comboFilter } from '../core/kana-combo.js';
 import { KANJI_SCOPES, KANJI_SCOPE_KEYS, kanjiFilter } from '../core/kanji-quiz.js';
 import { GRAMMAR_BLANK } from '../core/grammar-quiz.js';
@@ -226,8 +245,13 @@ export function initQuizPage({ lang, words = [], sentences = [], scenes = [], re
      * 按了開始才跳出一句帶內部代號的「題源 scene 只有 0 筆」。
      */
     source: 'words',
-    direction: 'zh2target',
+    /**
+     * 題數模式：'fixed'（固定或自訂正整數）、'all'（全部）、'unlimited'（不限題數無限連刷）。
+     * 預設 10 題；支援單行五十音與各題型反覆循環刷滿指定題數，不再被小分組上限夾死。
+     */
+    countMode: 'fixed',
     count: 10,
+    autoAdvance: false,
     /**
      * 閱讀題的問法與選項語言。
      * 存在偏好設定裡而不是只活在這一局——「我要用哪種方式練」是長期選擇，
@@ -252,11 +276,9 @@ export function initQuizPage({ lang, words = [], sentences = [], scenes = [], re
      */
     scope: 'all',
     /**
-     * 使用者是不是選了「全部」。
-     * 只記數字不行——換題源之後舊的總數會變成一個沒有任何膠囊對應的幽靈值，
-     * 畫面上看不出這局到底會出幾題。記住「他要的是全部」才能跟著新題源走。
+     * 題數不再只分固定／全部；保留 direction 設定。
      */
-    useAll: false,
+    direction: 'zh2target',
     /**
      * JLPT 模擬題要練哪些題型（core/jlpt-mondai.js 的 key），預設全部。
      * 不記進偏好：題型是這一局想加強什麼，跟漢字模式那種長期習慣不同。
@@ -331,6 +353,16 @@ export function initQuizPage({ lang, words = [], sentences = [], scenes = [], re
     : poolOf('jlpt', [], [], [], [], jlpt, jlptReading).filter((item) => item.level === level && keys.includes(jlptKindKeyOf(item))).length);
 
   let session = null;
+  let unlimitedContext = null;
+  let autoAdvanceTimer = null;
+  const clearAutoAdvance = () => {
+    if (autoAdvanceTimer) {
+      window.clearTimeout(autoAdvanceTimer);
+      autoAdvanceTimer = null;
+    }
+  };
+  const supportsRepeat = (source) => source !== 'reading' && source !== 'jlpt';
+  const PRESET_COUNTS = [10, 20, 30, 50];
   /**
    * 保存狀態：saving／saved／failed／offline。每题落盤前不能換題，
    * 失敗保留同一個 reviewId 供重試，不重複計數。
@@ -545,8 +577,12 @@ export function initQuizPage({ lang, words = [], sentences = [], scenes = [], re
   }
 
   /* 題數與範圍的判斷全部在 core，這裡只是把 config 餵進去 */
-  const countWithin = (limit) => sessionCount({ ...config, limit });
-  const countChipOf = (limit) => countChip({ ...config, limit });
+  const resolveCount = (limit, source = config.source) => resolveQuizCount({
+    countMode: config.countMode,
+    count: config.count,
+    limit,
+    allowRepeat: supportsRepeat(source),
+  });
 
   /**
    * 網址指定的題源，要這個語言真的出得出題才採用。
@@ -639,9 +675,24 @@ export function initQuizPage({ lang, words = [], sentences = [], scenes = [], re
             ? '漢字沒辦法從字形猜出唸法，同一個字在不同詞裡也常唸得不一樣（日 在 日本 唸 に、在 今日 整個詞唸 きょう），只能一個詞一個詞記。選項是把正確讀音照常見錯誤改一處，順便複習上面的組合規則。'
             : '選錯的選項都是常見的錯法：漏掉小っ、把小ょ看成大よ、少拉一拍。答錯時看看自己是哪一條沒掌握。'}</p>
         </div>`;
-    /* 各範圍在目前模式下有幾題；混合模式一個音算兩題 */
+    /* 各範圍在目前模式下有幾題；混合模式一個音算兩題；並依本機進度標出已熟練分組 */
     const kanaAll = isKana ? kanaEntries(kana) : [];
     const kanaCountOf = (key) => kanaFilter(kanaAll, { script: config.kanaScript, groups: [key] }).length;
+    const kanaGroupMastered = (key) => {
+      if (!sourceReady('kana')) return false;
+      const items = kanaFilter(kanaAll, { script: config.kanaScript, groups: [key] });
+      if (!items.length) return false;
+      let totalSeen = 0;
+      let totalCorrect = 0;
+      for (const item of items) {
+        const rec = progress?.items?.[item.id];
+        if (!rec || !rec.seen) return false;
+        totalSeen += rec.seen;
+        totalCorrect += rec.correct || 0;
+      }
+      return totalSeen >= items.length && (totalCorrect / totalSeen) >= 0.8;
+    };
+    const isCustomCount = config.countMode === 'fixed' && !PRESET_COUNTS.includes(config.count);
 
     /**
      * 切換題型後，原本的級別可能不足四題。
@@ -762,14 +813,24 @@ export function initQuizPage({ lang, words = [], sentences = [], scenes = [], re
           <p class="setting-note">一個字都不認得也沒關係：先看一遍<a href="./kana.html">五十音對照表</a>，再回來猜猜看，答完會告訴你正解。</p>
         </div>
         <div class="setting">
-          <label>範圍（可複選）</label>
-          <div class="chips">${KANA_GROUPS.map(({ key, label }) =>
-            `<button class="chip" type="button" data-kana-group="${key}" aria-pressed="${config.kanaGroups.includes(key)}">${esc(label)}${
-              sourceReady('kana') ? `（${kanaCountOf(key)}）` : ''}</button>`
-          ).join('')}</div>
-          <p class="setting-note">${kanaPicked
-            ? KANA_GROUPS.filter((g) => config.kanaGroups.includes(g.key)).map((g) => esc(g.note)).join('<br>')
-            : '至少要選一個範圍才能開始。'}</p>
+          <div class="quiz-setting-head">
+            <label>範圍（可單行細選／多行複選）</label>
+            <div class="quiz-quick-actions">
+              <button class="quiz-quick-btn" type="button" data-kana-quick="a">只選 あ行</button>
+              <button class="quiz-quick-btn" type="button" data-kana-quick="seion">全選清音</button>
+              <button class="quiz-quick-btn" type="button" data-kana-quick="all">全選全部</button>
+            </div>
+          </div>
+          <div class="chips">${KANA_GROUPS.map(({ key, label }) => {
+            const mastered = kanaGroupMastered(key);
+            return `<button class="chip${mastered ? ' is-mastered' : ''}" type="button" data-kana-group="${key}" aria-pressed="${config.kanaGroups.includes(key)}">${mastered ? '✓ ' : ''}${esc(label)}${
+              sourceReady('kana') ? `（${kanaCountOf(key)}）` : ''}</button>`;
+          }).join('')}</div>
+          <p class="setting-note">${!kanaPicked
+            ? '至少要選一個範圍才能開始。'
+            : config.kanaGroups.length <= 3
+              ? KANA_GROUPS.filter((g) => config.kanaGroups.includes(g.key)).map((g) => esc(g.note)).join('<br>')
+              : `已勾選 ${config.kanaGroups.length} 組，共 ${sourceReady('kana') ? kanaFilter(kanaAll, { script: config.kanaScript, groups: config.kanaGroups }).length : '…'} 題可用；可自由搭配「不限題數」或任意題數反覆練習。`}</p>
         </div>
         <div class="setting">
           <label>怎麼考</label>
@@ -952,10 +1013,24 @@ export function initQuizPage({ lang, words = [], sentences = [], scenes = [], re
         <div class="setting">
           <label>題數</label>
           <div class="chips">${chips('count', [
+            ['unlimited', '不限題數（無限連刷）'],
             [10, '10 題'],
             [20, '20 題'],
+            [30, '30 題'],
+            [50, '50 題'],
             ['all', `全部（${total}）`],
-          ], countChipOf(total))}</div>
+          ], resolveCount(total).chip)}<label class="quiz-count-custom${isCustomCount ? ' is-active' : ''}">
+            <span>自訂</span>
+            <input type="number" min="${CUSTOM_COUNT_MIN}" max="${CUSTOM_COUNT_MAX}" step="1" inputmode="numeric"
+              value="${esc(config.countMode === 'fixed' ? config.count : '')}"
+              placeholder="題數" aria-label="自訂題數" data-custom-count>
+            <span>題</span>
+          </label></div>
+          <p class="setting-note">${config.countMode === 'unlimited'
+            ? '不限制總題數：每答完一題立即抽出下一題（不會連出同一題），隨時可點「結束並看結果」結算並檢討錯題。'
+            : supportsRepeat(config.source) && config.countMode === 'fixed' && total > 0 && config.count > total
+              ? `目前範圍共有 ${total} 筆，本局會依出題頻率循環抽滿 ${config.count} 題（相鄰不重複），單獨選一行也能刷到熟。`
+              : '可點「不限題數」一路連刷，或在右側輸入任意自訂題數（1～500 題）。'}</p>
         </div>
 
         ${errorMessage ? `<div class="notice"><b>無法開始：</b>${esc(errorMessage)}</div>` : ''}
@@ -973,8 +1048,14 @@ export function initQuizPage({ lang, words = [], sentences = [], scenes = [], re
         const { set, value } = chip.dataset;
 
         if (set === 'count') {
-          config.useAll = value === 'all';
-          if (!config.useAll) config.count = Number(value);
+          if (value === 'unlimited') {
+            config.countMode = 'unlimited';
+          } else if (value === 'all') {
+            config.countMode = 'all';
+          } else {
+            config.countMode = 'fixed';
+            config.count = clampCustomCount(value, 10);
+          }
         } else if (set === 'kanjiMode') {
           config.kanjiMode = value;
           setPref('kanjiMode', value);
@@ -1018,7 +1099,18 @@ export function initQuizPage({ lang, words = [], sentences = [], scenes = [], re
       });
     });
 
-    /* 五十音範圍複選，規則與 JLPT 題型相同 */
+    /* 五十音範圍快捷全選與單行複選 */
+    mount.querySelectorAll('[data-kana-quick]').forEach((button) => {
+      button.addEventListener('click', () => {
+        const mode = button.dataset.kanaQuick;
+        if (mode === 'a') config.kanaGroups = [KANA_GROUP_KEYS[0]];
+        else if (mode === 'seion') config.kanaGroups = [...KANA_SEION_GROUP_KEYS];
+        else if (mode === 'all') config.kanaGroups = [...KANA_GROUP_KEYS];
+        lastSetup = null;
+        renderSetup();
+      });
+    });
+
     mount.querySelectorAll('[data-kana-group]').forEach((chip) => {
       chip.addEventListener('click', () => {
         const key = chip.dataset.kanaGroup;
@@ -1026,6 +1118,23 @@ export function initQuizPage({ lang, words = [], sentences = [], scenes = [], re
         lastSetup = null;
         renderSetup();
       });
+    });
+
+    const customCountInput = mount.querySelector('[data-custom-count]');
+    customCountInput?.addEventListener('change', () => {
+      const next = clampCustomCount(customCountInput.value, config.count);
+      config.countMode = 'fixed';
+      config.count = next;
+      renderSetup();
+    });
+    customCountInput?.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter') {
+        event.preventDefault();
+        const next = clampCustomCount(customCountInput.value, config.count);
+        config.countMode = 'fixed';
+        config.count = next;
+        renderSetup();
+      }
     });
 
     /* 組合規則複選，規則與五十音範圍相同 */
@@ -1082,9 +1191,11 @@ export function initQuizPage({ lang, words = [], sentences = [], scenes = [], re
         onlyIds = poolAtLevel(config.source, selectedLevel)
           .filter((item) => !scopeSet || scopeSet.has(item.id)).map((item) => item.id);
       }
-      const count = countWithin(limit);
+      const resolved = resolveCount(limit);
       const weights = buildItemWeights(progressCache, currentFrequency());
-      session = buildSession({
+      const effectiveDirection = config.source === 'kanji' ? config.kanjiDirection : config.source === 'grammar' ? 'target2zh'
+        : config.source !== 'kana' ? config.direction : isComboKanji() ? 'target2zh' : config.kanaDirection;
+      const baseParams = {
         lang,
         words,
         sentences,
@@ -1104,21 +1215,40 @@ export function initQuizPage({ lang, words = [], sentences = [], scenes = [], re
         kanji,
         grammarPoints,
         kanjiScope: config.kanjiScope,
-        direction: config.source === 'kanji' ? config.kanjiDirection : config.source === 'grammar' ? 'target2zh'
-          : config.source !== 'kana' ? config.direction : isComboKanji() ? 'target2zh' : config.kanaDirection,
+        direction: effectiveDirection,
         readingAskIn: config.readingAskIn,
         kanjiMode: config.kanjiMode,
         level: null,
         onlyIds,
-        weights,
-        count,
-      });
-      session.level = selectedLevel === 'all' ? null : Number(selectedLevel);
+      };
+      if (resolved.unlimited) {
+        const firstQuestion = drawNextQuestion({ ...baseParams, weights });
+        unlimitedContext = { ...baseParams, selectedLevel };
+        session = {
+          lang,
+          source: config.source,
+          direction: effectiveDirection,
+          level: selectedLevel === 'all' ? null : Number(selectedLevel),
+          questions: [firstQuestion],
+          cursor: 0,
+          unlimited: true,
+        };
+        savedSessionId = newOperationId('quiz-unlim');
+      } else {
+        unlimitedContext = null;
+        session = buildSession({
+          ...baseParams,
+          weights,
+          allowRepeat: supportsRepeat(config.source),
+          count: resolved.count,
+        });
+        session.level = selectedLevel === 'all' ? null : Number(selectedLevel);
+        savedSessionId = null;
+      }
       saveState = null;
       saveError = '';
       pendingReview = null;
-      savedSessionId = null;
-      if (quizService && !offline) {
+      if (!session.unlimited && quizService && !offline) {
         const created = await quizService.start(session, { kanjiMode: hasKanaVersion(session.source) ? config.kanjiMode : 'show' });
         savedSessionId = created.sessionId;
       }
@@ -1177,8 +1307,9 @@ export function initQuizPage({ lang, words = [], sentences = [], scenes = [], re
       else if (session.source !== 'grammar') config.direction = session.direction;
       config.level = session.level ?? 'all';
       config.kanjiMode = saved.kanjiMode;
+      config.countMode = 'fixed';
       config.count = session.questions.length;
-      config.useAll = false;
+      unlimitedContext = null;
       if (session.source === 'reading') config.readingAskIn = session.questions[0]?.promptLang === lang ? 'target' : 'zh';
       pendingReview = null;
       saveState = saved.done ? 'saved' : null;
@@ -1219,6 +1350,17 @@ export function initQuizPage({ lang, words = [], sentences = [], scenes = [], re
    */
   function quizTop(index, total, label) {
     const difficulty = lang === 'ja' && session.level ? `${levelLabel('ja', session.level)} · ` : '';
+    if (session.unlimited) {
+      const doneList = session.questions.filter(isAnswered);
+      const doneCount = doneList.length;
+      const rightCount = doneList.filter(isCorrect).length;
+      const acc = doneCount ? Math.round((rightCount / doneCount) * 100) : 0;
+      return `
+        <div class="quiz-top">
+          <span class="progress-text">第 ${index + 1} 題（不限題數）· ${doneCount ? `正確 ${rightCount}/${doneCount}（${acc}%）· ` : ''}${difficulty}${esc(label)}</span>
+          <span class="bar"><i style="width:${doneCount ? acc : 0}%"></i></span>
+        </div>`;
+    }
     return `
         <div class="quiz-top">
           <span class="progress-text">第 ${index + 1} / ${total} 題 · ${difficulty}${esc(label)}</span>
@@ -1583,9 +1725,17 @@ export function initQuizPage({ lang, words = [], sentences = [], scenes = [], re
 
         <div class="actions">
           <button class="btn" type="button" data-next ${answered && canAdvance() ? '' : 'disabled'}>${
-            isLast ? '看結果' : '下一題 →'
+            !session.unlimited && isLast ? '看結果' : '下一題 →'
           }</button>
-          <button class="btn ghost" type="button" data-quit ${['saving', 'failed'].includes(saveState) ? 'disabled' : ''}>暫停這局</button>
+          ${session.unlimited
+            ? `<button class="btn ghost" type="button" data-finish-unlimited ${['saving', 'failed'].includes(saveState) ? 'disabled' : ''}>${
+              session.questions.some(isAnswered) ? '結束並看結果' : '返回設定'
+            }</button>`
+            : `<button class="btn ghost" type="button" data-quit ${['saving', 'failed'].includes(saveState) ? 'disabled' : ''}>暫停這局</button>`}
+          <label class="quiz-auto-toggle" title="答對後自動切換到下一題">
+            <input type="checkbox" data-auto-advance ${config.autoAdvance ? 'checked' : ''}>
+            <span>答對自動下一題</span>
+          </label>
         </div>
         ${isKana ? kanaPeekHtml(q, index, answered) : ''}
       </div>`;
@@ -1602,7 +1752,12 @@ export function initQuizPage({ lang, words = [], sentences = [], scenes = [], re
       passageOpen[event.currentTarget.dataset.passage] = event.currentTarget.open;
     });
     mount.querySelector('[data-next]').addEventListener('click', next);
-    mount.querySelector('[data-quit]').addEventListener('click', backToSetup);
+    mount.querySelector('[data-quit]')?.addEventListener('click', backToSetup);
+    mount.querySelector('[data-finish-unlimited]')?.addEventListener('click', finishUnlimitedSession);
+    mount.querySelector('[data-auto-advance]')?.addEventListener('change', (event) => {
+      config.autoAdvance = Boolean(event.currentTarget.checked);
+      if (!config.autoAdvance) clearAutoAdvance();
+    });
     bindIssueReport(q, index);
     bindQuestionRetry();
   }
@@ -1649,6 +1804,7 @@ export function initQuizPage({ lang, words = [], sentences = [], scenes = [], re
 
   /* 換局時把畫面暫存丟掉：填空作答、閱讀展開狀態與題目回報草稿 */
   function resetPlayState() {
+    clearAutoAdvance();
     draft = null;
     passageOpen = {};
     kanaPeek = { key: null, open: false, used: false };
@@ -1793,19 +1949,24 @@ export function initQuizPage({ lang, words = [], sentences = [], scenes = [], re
         <div class="actions">
           ${
             answered
-              ? `<button class="btn" type="button" data-next ${canAdvance() ? '' : 'disabled'}>${isLast ? '看結果' : '下一題 →'}</button>`
+              ? `<button class="btn" type="button" data-next ${canAdvance() ? '' : 'disabled'}>${!session.unlimited && isLast ? '看結果' : '下一題 →'}</button>`
               : `<button class="btn" type="button" data-submit ${allFilled ? '' : 'disabled'}>${
                   allFilled ? '提交' : `還有 ${state.assign.filter((v) => v === null).length} 格沒填`
                 }</button>`
           }
-          <button class="btn ghost" type="button" data-quit ${['saving', 'failed'].includes(saveState) ? 'disabled' : ''}>暫停這局</button>
+          ${session.unlimited
+            ? `<button class="btn ghost" type="button" data-finish-unlimited ${['saving', 'failed'].includes(saveState) ? 'disabled' : ''}>${
+              session.questions.some(isAnswered) ? '結束並看結果' : '返回設定'
+            }</button>`
+            : `<button class="btn ghost" type="button" data-quit ${['saving', 'failed'].includes(saveState) ? 'disabled' : ''}>暫停這局</button>`}
         </div>
       </div>`;
 
     if (!answered) bindClozeInteractions(q, state);
     mount.querySelector('[data-submit]')?.addEventListener('click', submitCloze);
     mount.querySelector('[data-next]')?.addEventListener('click', next);
-    mount.querySelector('[data-quit]').addEventListener('click', backToSetup);
+    mount.querySelector('[data-quit]')?.addEventListener('click', backToSetup);
+    mount.querySelector('[data-finish-unlimited]')?.addEventListener('click', finishUnlimitedSession);
     bindIssueReport(q, index);
     bindQuestionRetry();
 
@@ -1935,8 +2096,19 @@ export function initQuizPage({ lang, words = [], sentences = [], scenes = [], re
   }
 
   function next() {
+    clearAutoAdvance();
     const q = session.questions[session.cursor];
     if (!isAnswered(q) || !canAdvance()) return;
+    if (session.unlimited && unlimitedContext) {
+      const weights = buildItemWeights(progressCache, currentFrequency());
+      const nextQ = drawNextQuestion({ ...unlimitedContext, weights, excludeId: q.sourceId });
+      session.questions.push(nextQ);
+      session.cursor = session.questions.length - 1;
+      saveState = null;
+      pendingReview = null;
+      renderQuestion();
+      return;
+    }
     if (session.cursor < session.questions.length - 1) {
       session.cursor += 1;
       saveState = null;
@@ -1945,6 +2117,30 @@ export function initQuizPage({ lang, words = [], sentences = [], scenes = [], re
     } else {
       renderResult();
     }
+  }
+
+  async function finishUnlimitedSession() {
+    if (!session?.unlimited || ['saving', 'failed'].includes(saveState)) return;
+    clearAutoAdvance();
+    const answeredList = session.questions.filter(isAnswered);
+    if (!answeredList.length) {
+      backToSetup();
+      return;
+    }
+    session.questions = answeredList;
+    session.cursor = answeredList.length - 1;
+    if (quizService && !offline) {
+      try {
+        await quizService.finishUnlimited({ source: session.source, sessionId: savedSessionId });
+        saveState = 'saved';
+      } catch (error) {
+        saveState = 'failed';
+        saveError = storageMessage(error);
+      }
+    } else {
+      saveState = 'offline';
+    }
+    renderResult();
   }
 
   /* ── 結果畫面 ─────────────────────────────────────────── */
@@ -2069,7 +2265,7 @@ export function initQuizPage({ lang, words = [], sentences = [], scenes = [], re
     if (host) { host.innerHTML = questionSaveHtml(); bindQuestionRetry(); }
     const nextButton = mount.querySelector('[data-next]');
     if (nextButton) nextButton.disabled = !canAdvance();
-    const quitButton = mount.querySelector('[data-quit]');
+    const quitButton = mount.querySelector('[data-quit], [data-finish-unlimited]');
     if (quitButton) quitButton.disabled = ['saving', 'failed'].includes(saveState);
   }
 
@@ -2079,25 +2275,56 @@ export function initQuizPage({ lang, words = [], sentences = [], scenes = [], re
   async function persistAnswer(response) {
     if (saveState === 'saving') return;
     const target = session;
+    const cursor = target.cursor;
+    const currentQ = target.questions[cursor];
+    const scheduleAutoNext = () => {
+      if (!config.autoAdvance || phase !== 'playing' || session !== target || target.cursor !== cursor) return;
+      if (currentQ?.kind !== 'choice' || !isCorrect(currentQ)) return;
+      clearAutoAdvance();
+      autoAdvanceTimer = window.setTimeout(() => {
+        autoAdvanceTimer = null;
+        if (phase === 'playing' && session === target && target.cursor === cursor && canAdvance()) {
+          next();
+        }
+      }, 680);
+    };
     if (!quizService || offline) {
       saveState = 'offline';
       updateQuestionSave();
+      scheduleAutoNext();
       return;
     }
-    if (!pendingReview) pendingReview = { sessionId: savedSessionId, index: target.cursor, response,
+    if (!pendingReview) pendingReview = { sessionId: savedSessionId, index: cursor, response,
       reviewId: newOperationId('quiz-rv'), answeredAt: Date.now(),
-      hintUsed: Boolean(target.questions[target.cursor].kanaScript) && kanaPeek.used };
+      hintUsed: Boolean(currentQ.kanaScript) && kanaPeek.used };
     saveState = 'saving';
     updateQuestionSave();
     try {
-      await quizService.submit(pendingReview);
+      if (target.unlimited) {
+        await quizService.submitUnlimited({
+          sessionId: savedSessionId,
+          entryId: `${savedSessionId}:${cursor}`,
+          source: target.source,
+          question: currentQ,
+          response: pendingReview.response,
+          reviewId: pendingReview.reviewId,
+          answeredAt: pendingReview.answeredAt,
+          kanjiMode: hasKanaVersion(target.source) ? config.kanjiMode : 'show',
+          hintUsed: pendingReview.hintUsed,
+        });
+      } else {
+        await quizService.submit(pendingReview);
+      }
       saveState = 'saved';
     } catch (error) {
       saveState = 'failed';
       saveErrorCode = error?.code ?? '';
       saveError = storageMessage(error);
     }
-    if (session === target) updateQuestionSave();
+    if (session === target) {
+      updateQuestionSave();
+      if (saveState === 'saved') scheduleAutoNext();
+    }
   }
 
   /* ── 鍵盤操作 ─────────────────────────────────────────── */

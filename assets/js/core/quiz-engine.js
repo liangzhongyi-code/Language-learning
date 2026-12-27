@@ -736,8 +736,159 @@ function buildClozeQuestion(sentence, pool, { lang, rng }) {
 }
 
 /**
+ * 可重複輪迴抽題：每輪依權重抽滿一輪後再洗下一輪，並盡量避免相鄰兩題重複同一個 id。
+ * 讓只勾選 5 個假名（如 あ行）也能一次刷 10、20、50 題而不被題池大小卡死。
+ */
+function sampleWithRepeat(scoped, count, weights, rng) {
+  const picked = [];
+  let prevId = null;
+  while (picked.length < count) {
+    const need = Math.min(scoped.length, count - picked.length);
+    let round = weights
+      ? weightedSample(scoped, need, (item) => weights[item.id] ?? 1, rng)
+      : sample(scoped, need, rng);
+    if (prevId !== null && round.length > 1 && round[0].id === prevId) {
+      const swapIdx = round.findIndex((item) => item.id !== prevId);
+      if (swapIdx > 0) {
+        const tmp = round[0];
+        round = [...round];
+        round[0] = round[swapIdx];
+        round[swapIdx] = tmp;
+      }
+    }
+    for (const item of round) {
+      picked.push(item);
+      prevId = item.id;
+      if (picked.length >= count) break;
+    }
+  }
+  return picked;
+}
+
+/**
+ * 依題源設定解析並過濾出可用題池（pool）與實際抽題集合（scoped），
+ * 供固定局 buildSession 與無限連刷 drawNextQuestion 共用同一套驗證與過濾規則。
+ */
+function resolveSessionPools({
+  words,
+  sentences,
+  scenes,
+  readings,
+  jlpt,
+  jlptReading,
+  kana,
+  source = 'words',
+  mondai = null,
+  kanaScript = 'hiragana',
+  kanaGroups = [],
+  kanaKind = 'single',
+  kanaRules = [],
+  kanaKanji = false,
+  kanaWords = [],
+  kanji = [],
+  grammarPoints = [],
+  kanjiScope = 'all',
+  kanjiMode = 'show',
+  level = null,
+  onlyIds = null,
+}) {
+  const all = poolOf(source, words, sentences, scenes, readings, jlpt, jlptReading, kana, kanji, grammarPoints);
+  if (source === 'kanji' && !KANJI_SCOPE_KEYS.includes(kanjiScope)) throw new Error('不認得的漢字範圍。');
+  if (level !== null && (!Number.isInteger(level) || level < 1 || level > 5)) {
+    throw new Error(`難度不合法：${level}。請選 N5 到 N1。`);
+  }
+  if (source === 'jlpt' && mondai !== null && (!Array.isArray(mondai) || !mondai.length)) {
+    throw new Error('至少要選一種題型才能出題。');
+  }
+  if (source === 'kana') {
+    if (!KANA_SCRIPT_KEYS.includes(kanaScript)) throw new Error('不認得的五十音模式，請選平假名、片假名或混合。');
+    if (!['single', 'combo'].includes(kanaKind)) throw new Error('不認得的五十音題型。');
+    if (kanaKind === 'single' && (!Array.isArray(kanaGroups) || !kanaGroups.length)) throw new Error('至少要選一個範圍才能出題。');
+    if (kanaKind === 'combo' && (!Array.isArray(kanaRules) || !kanaRules.some((r) => COMBO_RULE_KEYS.includes(r)))) {
+      throw new Error('至少要選一種組合才能出題。');
+    }
+  }
+  const combo = source === 'kana' && kanaKind === 'combo';
+  const base = source === 'jlpt' && mondai !== null
+    ? all.filter((item) => mondai.includes(jlptKindKeyOf(item)))
+    : combo
+      ? comboFilter(comboEntries(kanaWords), { script: kanaScript, rules: kanaRules, kanji: kanaKanji })
+      : source === 'kana'
+        ? kanaFilter(all, { script: kanaScript, groups: kanaGroups })
+        : source === 'kanji'
+          ? kanjiFilter(all, { scope: kanjiScope })
+          : all;
+
+  const leveled = level === null ? base : base.filter((item) => item.level === level);
+  const swap = kanjiMode !== 'show' && hasKanaVersion(source);
+  const pool = swap ? kanaPool(leveled, kanjiMode === 'ruby') : leveled;
+
+  if (source === 'jlpt' && !pool.length) {
+    throw new Error('這個級別或題型目前沒有 JLPT 模擬題。');
+  }
+  if (source !== 'jlpt' && pool.length < OPTIONS_PER_QUESTION) {
+    throw new Error(
+      `題庫筆數不足：題源 ${source} 只有 ${pool.length} 筆，至少需要 ${OPTIONS_PER_QUESTION} 筆才能出題。`
+    );
+  }
+
+  const idSet = onlyIds ? new Set(onlyIds) : null;
+  const scoped = idSet ? pool.filter((item) => idSet.has(item.id)) : pool;
+
+  if (!scoped.length) {
+    throw new Error('這個範圍裡沒有題目——先練幾局，累積一些紀錄之後再回來。');
+  }
+
+  const kind = kindOf(source);
+  const byCategory = kind === 'choice' && !['scene', 'reading', 'jlpt', 'kana', 'kanji', 'grammar'].includes(source)
+    ? indexByCategory(pool)
+    : null;
+
+  return { all, pool, scoped, combo, kind, byCategory };
+}
+
+function buildQuestionFromItem(item, { lang, source, kind, combo, all, pool, byCategory, direction, readingAskIn, rng }) {
+  if (kind === 'cloze') return buildClozeQuestion(item, pool, { lang, rng });
+  if (source === 'scene') return buildSceneQuestion(item, { lang, rng });
+  if (source === 'jlpt') return buildJlptQuestion(item, { rng });
+  if (source === 'reading') return buildReadingQuestion(item, { lang, rng, askIn: readingAskIn });
+  const dir = direction === 'mixed' ? (rng() < 0.5 ? 'zh2target' : 'target2zh') : direction;
+  if (combo) return buildComboQuestion(item, { direction: dir, rng });
+  if (source === 'kanji') return buildKanjiQuestion(item, all, { direction: dir, rng });
+  if (source === 'grammar') return buildGrammarQuestion(item, { rng });
+  if (source === 'kana') return buildKanaQuestion(item, pool, { direction: dir, rng });
+  return buildChoiceQuestion(item, pool, { lang, direction: dir, rng, byCategory });
+}
+
+/**
+ * 動態抽出單一題目（供「不限題數／無限連刷」模式使用）：
+ * - 套用權重表 weights，並透過 excludeId 避免相鄰兩題重複同一個項目。
+ * - 單一題目結構與 buildSession 完全一致，直接沿用現有渲染與判題邏輯。
+ */
+export function drawNextQuestion(options) {
+  const {
+    lang,
+    source = 'words',
+    readingAskIn = 'zh',
+    direction = 'zh2target',
+    weights = null,
+    excludeId = null,
+    rng = Math.random,
+  } = options;
+  const resolved = resolveSessionPools(options);
+  const candidates = excludeId && resolved.scoped.length > 1
+    ? resolved.scoped.filter((item) => item.id !== excludeId)
+    : resolved.scoped;
+  const [item] = weights
+    ? weightedSample(candidates, 1, (x) => weights[x.id] ?? 1, rng)
+    : sample(candidates, 1, rng);
+  return buildQuestionFromItem(item, { ...resolved, lang, source, direction, readingAskIn, rng });
+}
+
+/**
  * 組出一局測驗。
- * 題數超過題庫時取全部；題庫少於四筆時拋錯。
+ * 預設題數超過題庫時取全部；allowRepeat 為真時允許輪迴抽題補滿指定題數。
+ * 題庫少於四筆時拋錯（JLPT 模擬題為 1 筆）。
  */
 export function buildSession({
   lang,
@@ -799,114 +950,38 @@ export function buildSession({
    * 逐題出題權重表（{ [id]: weight }）。null 表示全部等權重，維持純均勻抽樣。
    */
   weights = null,
+  /**
+   * 題數超過題池大小時是否允許分輪重複抽題（且相鄰不重複）。
+   */
+  allowRepeat = false,
   direction = 'zh2target',
   count = 10,
   rng = Math.random,
 }) {
-  const all = poolOf(source, words, sentences, scenes, readings, jlpt, jlptReading, kana, kanji, grammarPoints);
-  if (source === 'kanji' && !KANJI_SCOPE_KEYS.includes(kanjiScope)) throw new Error('不認得的漢字範圍。');
-  if (level !== null && (!Number.isInteger(level) || level < 1 || level > 5)) {
-    throw new Error(`難度不合法：${level}。請選 N5 到 N1。`);
-  }
-  if (source === 'jlpt' && mondai !== null && (!Array.isArray(mondai) || !mondai.length)) {
-    throw new Error('至少要選一種題型才能出題。');
-  }
-  if (source === 'kana') {
-    if (!KANA_SCRIPT_KEYS.includes(kanaScript)) throw new Error('不認得的五十音模式，請選平假名、片假名或混合。');
-    if (!['single', 'combo'].includes(kanaKind)) throw new Error('不認得的五十音題型。');
-    if (kanaKind === 'single' && (!Array.isArray(kanaGroups) || !kanaGroups.length)) throw new Error('至少要選一個範圍才能出題。');
-    if (kanaKind === 'combo' && (!Array.isArray(kanaRules) || !kanaRules.some((r) => COMBO_RULE_KEYS.includes(r)))) {
-      throw new Error('至少要選一種組合才能出題。');
-    }
-  }
-  const combo = source === 'kana' && kanaKind === 'combo';
-  const base = source === 'jlpt' && mondai !== null
-    ? all.filter((item) => mondai.includes(jlptKindKeyOf(item)))
-    : combo
-      ? comboFilter(comboEntries(kanaWords), { script: kanaScript, rules: kanaRules, kanji: kanaKanji })
-      : source === 'kana'
-        ? kanaFilter(all, { script: kanaScript, groups: kanaGroups })
-        : source === 'kanji'
-          ? kanjiFilter(all, { scope: kanjiScope })
-          : all;
+  const resolved = resolveSessionPools({
+    words, sentences, scenes, readings, jlpt, jlptReading, kana, source, mondai,
+    kanaScript, kanaGroups, kanaKind, kanaRules, kanaKanji, kanaWords,
+    kanji, grammarPoints, kanjiScope, kanjiMode, level, onlyIds,
+  });
+  const { scoped } = resolved;
 
-  /* 難度先切池，後面的抽題、干擾選項與填空候選詞才會全部留在同一級 */
-  const leveled = level === null ? base : base.filter((item) => item.level === level);
-  /* ruby 與 kana 讀的都是假名，差別只在要不要把漢字一起帶著標上去 */
-  const swap = kanjiMode !== 'show' && hasKanaVersion(source);
-  const pool = swap ? kanaPool(leveled, kanjiMode === 'ruby') : leveled;
-
-  /**
-   * JLPT 模擬題的選項寫在每一題裡，不從題庫抽干擾選項，所以一題就能出；
-   * 只練「問題2 表記」這種窄範圍時，不能因為湊不到四筆就拒絕出題。
-   */
-  if (source === 'jlpt' && !pool.length) {
-    throw new Error('這個級別或題型目前沒有 JLPT 模擬題。');
-  }
-  if (source !== 'jlpt' && pool.length < OPTIONS_PER_QUESTION) {
-    throw new Error(
-      `題庫筆數不足：題源 ${source} 只有 ${pool.length} 筆，至少需要 ${OPTIONS_PER_QUESTION} 筆才能出題。`
-    );
-  }
-
-  /**
-   * 縮小的是「出哪幾題」，不是「干擾選項從哪裡抽」。
-   *
-   * 兩者都縮的話，只錯過四個字的人會拿到一局四個選項永遠是那四個字的測驗——
-   * 第二題開始就能用刪去法。干擾選項一律從完整題庫抽，題目才有鑑別度。
-   */
-  const idSet = onlyIds ? new Set(onlyIds) : null;
-  const scoped = idSet ? pool.filter((item) => idSet.has(item.id)) : pool;
-
-  if (!scoped.length) {
-    throw new Error('這個範圍裡沒有題目——先練幾局，累積一些紀錄之後再回來。');
-  }
-
-  /**
-   * 題數必須是正整數。
-   * sample() 對 count <= 0 回空陣列、不拋錯，這裡就會回一個零題的 session；
-   * 畫面層接著讀 questions[0].kind 就是 undefined 的 TypeError，
-   * 使用者看到的是一句英文的內部錯誤。現行的呼叫端算不出 0 或負數，
-   * 但 count 是從設定畫面帶過來的快照值，任何一次放寬上限的改動都可能把它變成 0。
-   */
   if (!Number.isInteger(count) || count <= 0) {
     throw new Error('這一局出不了題——換個範圍或題型試試。');
   }
 
-  const kind = kindOf(source);
-  /**
-   * 閱讀題按篇抽，其餘題型逐題抽。JLPT 題池裡有讀解時按篇抽且不截斷；
-   * 只有一題一筆時照舊逐題抽，N5 的出題結果與加入讀解前完全相同。
-   */
   const picked = source === 'reading'
     ? sampleReadingQuestions(scoped, count, rng, weights)
     : source === 'jlpt' && scoped.some((item) => item.passageId)
       ? sampleJlptQuestions(scoped, count, rng, weights)
-      : weights
-        ? weightedSample(scoped, count, (item) => weights[item.id] ?? 1, rng)
-        : sample(scoped, count, rng);
+      : allowRepeat && count > scoped.length
+        ? sampleWithRepeat(scoped, count, weights, rng)
+        : weights
+          ? weightedSample(scoped, count, (item) => weights[item.id] ?? 1, rng)
+          : sample(scoped, count, rng);
 
-  /**
-   * 干擾選項的第一段是「同 category」，分桶一次就不必每題掃全表。
-   * 一局 10 題感覺不出來，但題數選「全部」時是 7608 題 × 7608 筆的差別。
-   */
-  const byCategory = kind === 'choice' && !['scene', 'reading', 'jlpt', 'kana', 'kanji', 'grammar'].includes(source)
-    ? indexByCategory(pool)
-    : null;
-
-  const questions = picked.map((item) => {
-    if (kind === 'cloze') return buildClozeQuestion(item, pool, { lang, rng });
-    if (source === 'scene') return buildSceneQuestion(item, { lang, rng });
-    if (source === 'jlpt') return buildJlptQuestion(item, { rng });
-    if (source === 'reading') return buildReadingQuestion(item, { lang, rng, askIn: readingAskIn });
-    const dir = direction === 'mixed' ? (rng() < 0.5 ? 'zh2target' : 'target2zh') : direction;
-    if (combo) return buildComboQuestion(item, { direction: dir, rng });
-    /* 漢字的干擾選項取自整張漢字表，不受「只練寫法不同的」範圍限制 */
-    if (source === 'kanji') return buildKanjiQuestion(item, all, { direction: dir, rng });
-    if (source === 'grammar') return buildGrammarQuestion(item, { rng });
-    if (source === 'kana') return buildKanaQuestion(item, pool, { direction: dir, rng });
-    return buildChoiceQuestion(item, pool, { lang, direction: dir, rng, byCategory });
-  });
+  const questions = picked.map((item) =>
+    buildQuestionFromItem(item, { ...resolved, lang, source, direction, readingAskIn, rng })
+  );
 
   return { lang, source, direction, level, questions, cursor: 0 };
 }

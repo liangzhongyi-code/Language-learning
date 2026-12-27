@@ -25,15 +25,19 @@ export async function run({ page, origin }) {
   assert.equal(await pressed('source'), 'kana');
   assert.equal(await pressed('kanaScript'), 'hiragana');
   assert.equal(await pressed('kanaDirection'), 'target2zh');
-  assert.deepEqual(await page.locator('[data-kana-group][aria-pressed="true"]').evaluateAll((n) => n.map((x) => x.dataset.kanaGroup)), ['seion-1']);
+  assert.deepEqual(await page.locator('[data-kana-group][aria-pressed="true"]').evaluateAll((n) => n.map((x) => x.dataset.kanaGroup)), ['a']);
+  assert.equal(await page.locator('[data-kana-group]').count(), 11, '五十音應提供 11 個細項分組可單行自由複選');
   assert.equal(await page.locator('[data-set="level"]').count(), 0, '五十音沒有 JLPT 難度');
   assert.equal(await page.locator('[data-set="kanjiMode"]').count(), 0, '五十音沒有漢字設定');
   await noOverflow(page, '設定畫面');
 
-  /* 範圍全部取消時不能開始 */
-  await page.locator('[data-kana-group="seion-1"]').click();
+  /* 範圍全部取消時不能開始；快捷「全選清音」與「只選 あ行」皆正常運作 */
+  await page.locator('[data-kana-group="a"]').click();
   assert.equal(await page.locator('[data-start]').isDisabled(), true);
-  await page.locator('[data-kana-group="seion-1"]').click();
+  await page.locator('[data-kana-quick="seion"]').click();
+  assert.equal(await page.locator('[data-kana-group][aria-pressed="true"]').count(), 8, '全選清音應勾選 8 組清音');
+  await page.locator('[data-kana-quick="a"]').click();
+  assert.deepEqual(await page.locator('[data-kana-group][aria-pressed="true"]').evaluateAll((n) => n.map((x) => x.dataset.kanaGroup)), ['a']);
 
   const patterns = { hiragana: /^[ぁ-ゖ]+$/, katakana: /^[ァ-ヺ]+$/, mixed: /^[ぁ-ヺ]+$/ };
   let expected = 0;
@@ -101,6 +105,26 @@ export async function run({ page, origin }) {
   await page.locator('[data-resume-quiz]').first().click();
   await page.locator('.progress-text:has-text("第 3 /")').waitFor();
   assert.equal(await page.locator('[data-kana-peek] .kana:not(.blank)').count(), 104);
+
+  /* 不限題數（無限連刷）：單獨勾 あ行＋か行 連續答 3 題並隨時結束結算，紀錄同步入帳 */
+  await page.goto(origin + '/ja/quiz.html?source=kana');
+  await page.locator('[data-start]:enabled').waitFor();
+  await page.locator('[data-kana-group="ka"]').click();
+  await page.locator('[data-set="count"][data-value="unlimited"]').click();
+  assert.equal(await pressed('count'), 'unlimited', '應可選擇不限題數（無限連刷）');
+  const beforeUnlim = (await events(page)).events.length;
+  await page.locator('[data-start]').click();
+  for (let i = 0; i < 3; i += 1) {
+    await page.locator(`.progress-text:has-text("第 ${i + 1} 題（不限題數）")`).waitFor();
+    await page.locator('[data-opt]').first().click();
+    await page.locator('[data-next]:enabled').waitFor();
+    if (i < 2) await page.locator('[data-next]').click();
+  }
+  await page.locator('[data-finish-unlimited]').click();
+  await page.locator('.score').waitFor();
+  assert.match(await page.locator('.score').innerText(), /\/ 3/);
+  const afterUnlim = (await events(page)).events.length;
+  assert.equal(afterUnlim, beforeUnlim + 3, '無限連刷每答一題都應保存進學習紀錄');
 
   /* 對照表頁：104 格、三種寫法、四種寬度都不溢出、可切換、深淺色文字可見 */
   await page.goto(origin + '/ja/kana.html');

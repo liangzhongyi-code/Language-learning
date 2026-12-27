@@ -33,6 +33,36 @@ export function countChip({ useAll, count, limit }) {
 }
 
 /**
+ * 支援「不限題數（unlimited）」、「全部（all）」、「固定／自訂題數（fixed）」的統一計算。
+ * allowRepeat 為真時（如重複刷單一 50 音分組或一般自訂大題數），不再把題數夾死於 limit。
+ */
+export const CUSTOM_COUNT_MIN = 1;
+export const CUSTOM_COUNT_MAX = 500;
+
+export function clampCustomCount(raw, fallback = 10) {
+  const n = Math.floor(Number(raw));
+  if (!Number.isFinite(n) || n < CUSTOM_COUNT_MIN) return fallback;
+  return Math.min(CUSTOM_COUNT_MAX, n);
+}
+
+export function resolveQuizCount({ countMode = 'fixed', count = 10, limit = 0, allowRepeat = false }) {
+  if (countMode === 'unlimited') {
+    return { unlimited: true, count: null, chip: 'unlimited' };
+  }
+  if (countMode === 'all') {
+    return { unlimited: false, count: limit, chip: 'all' };
+  }
+  const safeCount = clampCustomCount(count, 10);
+  if (allowRepeat) {
+    return { unlimited: false, count: safeCount, chip: safeCount };
+  }
+  if (safeCount > limit) {
+    return { unlimited: false, count: limit, chip: 'all' };
+  }
+  return { unlimited: false, count: safeCount, chip: safeCount };
+}
+
+/**
  * 把易錯／到期的全語言 id 總數限制在目前選擇的難度。
  * allowedIds 為 null 表示不分級；Set 則只計算該級實際存在的題目。
  */

@@ -28,21 +28,50 @@ export const KANA_SCRIPT_KEYS = KANA_SCRIPTS.map((s) => s.key);
 export const KANA_SCRIPT_LABEL = { hiragana: '平假名', katakana: '片假名' };
 
 /**
- * 出題範圍。
- *
- * 清音 46 個一次全出，對第一天學的人等於全部用猜的，所以切成三組、每組十五個左右；
- * 濁音以後是清音的變化，照對照表的四大區塊分。
- * 每一組都超過四個，單獨選任何一組都湊得出四個選項。
+ * 出題範圍：清音依行細分，讓初學者可以從單一行（あ行 5 字）開始逐行疊加，
+ * 也能一次勾選多行或全部；濁音、半濁音、拗音各自獨立。
+ * 每一組至少 5 個字，單獨選任何一組都湊得出四選一。
  */
 export const KANA_GROUPS = [
-  { key: 'seion-1', label: '清音① あ・か・さ行', type: 'seion', rows: ['あ', 'か', 'さ'], note: '第一次學就從這 15 個開始。' },
-  { key: 'seion-2', label: '清音② た・な・は行', type: 'seion', rows: ['た', 'な', 'は'], note: '第一組認得差不多了再加這 15 個。' },
-  { key: 'seion-3', label: '清音③ ま・や・ら・わ行・ん', type: 'seion', rows: ['ま', 'や', 'ら', 'わ', 'ん'], note: '練完這 16 個，基本的 46 個就齊了。' },
-  { key: 'dakuon', label: '濁音 が・ざ・だ・ば行', type: 'dakuon', rows: null, note: '清音右上加兩點，例如 か（ka）變 が（ga）。' },
-  { key: 'handakuon', label: '半濁音 ぱ行', type: 'handakuon', rows: null, note: '只有は行，右上加小圈，は（ha）變 ぱ（pa）。' },
-  { key: 'youon', label: '拗音 きゃ・しゅ・ちょ…', type: 'youon', rows: null, note: '後面接小寫的 ゃゅょ，兩個字唸成一個音，き＋ゃ＝きゃ（kya）。' },
+  { key: 'a', label: 'あ行', short: 'あ', type: 'seion', rows: ['あ'], note: 'あ行（あ・い・う・え・お）：最基礎 5 個母音，第一次學從這 5 個開始。' },
+  { key: 'ka', label: 'か行', short: 'か', type: 'seion', rows: ['か'], note: 'か行（か・き・く・け・こ）：k 音系列 5 字。' },
+  { key: 'sa', label: 'さ行', short: 'さ', type: 'seion', rows: ['さ'], note: 'さ行（さ・し・す・せ・そ）：s 音系列 5 字（注意 し 唸 shi）。' },
+  { key: 'ta', label: 'た行', short: 'た', type: 'seion', rows: ['た'], note: 'た行（た・ち・つ・て・と）：t 音系列 5 字（注意 ち chi、つ tsu）。' },
+  { key: 'na', label: 'な行', short: 'な', type: 'seion', rows: ['な'], note: 'な行（な・に・ぬ・ね・の）：n 音系列 5 字。' },
+  { key: 'ha', label: 'は行', short: 'は', type: 'seion', rows: ['は'], note: 'は行（は・ひ・ふ・へ・ほ）：h 音系列 5 字（注意 ふ 唸 fu）。' },
+  { key: 'ma', label: 'ま行', short: 'ま', type: 'seion', rows: ['ま'], note: 'ま行（ま・み・む・め・も）：m 音系列 5 字。' },
+  { key: 'yarawa', label: 'や・ら・わ・ん', short: 'やらわ', type: 'seion', rows: ['や', 'ら', 'わ', 'ん'], note: 'や・ら・わ行・ん：清音收尾 11 字，練完基本 46 個清音就齊了。' },
+  { key: 'dakuon', label: '濁音 が・ざ・だ・ば行', short: '濁音', type: 'dakuon', rows: null, note: '濁音：清音右上加兩點，例如 か（ka）變 が（ga）。' },
+  { key: 'handakuon', label: '半濁音 ぱ行', short: '半濁音', type: 'handakuon', rows: null, note: '半濁音：は行右上加小圈，は（ha）變 ぱ（pa）。' },
+  { key: 'youon', label: '拗音 きゃ・しゅ・ちょ…', short: '拗音', type: 'youon', rows: null, note: '拗音：後面接小寫 ゃゅょ，兩個字唸成一個音，き＋ゃ＝きゃ（kya）。' },
 ];
 export const KANA_GROUP_KEYS = KANA_GROUPS.map((g) => g.key);
+export const KANA_SEION_GROUP_KEYS = KANA_GROUPS.filter((g) => g.type === 'seion').map((g) => g.key);
+
+/**
+ * 舊版三行合併分組鍵值的向下相容展開表，避免舊連結或既有呼叫失效。
+ */
+export const LEGACY_KANA_GROUP_ALIASES = Object.freeze({
+  'seion-1': ['a', 'ka', 'sa'],
+  'seion-2': ['ta', 'na', 'ha'],
+  'seion-3': ['ma', 'yarawa'],
+});
+
+/**
+ * 展開並正規化分組鍵值（支援舊版 seion-1/2/3 別名與去重保序）。
+ */
+export function expandKanaGroups(groups) {
+  if (!Array.isArray(groups)) return [];
+  const expanded = new Set();
+  for (const key of groups) {
+    if (Object.prototype.hasOwnProperty.call(LEGACY_KANA_GROUP_ALIASES, key)) {
+      for (const next of LEGACY_KANA_GROUP_ALIASES[key]) expanded.add(next);
+    } else if (KANA_GROUP_KEYS.includes(key)) {
+      expanded.add(key);
+    }
+  }
+  return KANA_GROUP_KEYS.filter((k) => expanded.has(k));
+}
 
 /**
  * 一個假名屬於哪一組
@@ -67,10 +96,11 @@ export function kanaEntries(kana) {
 }
 
 /**
- * 依模式與範圍篩出這一局的題池
+ * 依模式與範圍篩出這一局的題池（自動相容舊版 seion-1/2/3 分組鍵值）
  */
 export function kanaFilter(entries, { script, groups }) {
-  return entries.filter((e) => (script === 'mixed' || e.script === script) && groups.includes(e.group));
+  const normalized = expandKanaGroups(groups);
+  return entries.filter((e) => (script === 'mixed' || e.script === script) && normalized.includes(e.group));
 }
 
 /**

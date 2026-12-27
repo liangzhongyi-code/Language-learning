@@ -87,6 +87,7 @@
 | 2026-12-23 | [011 移除專案內舊版 App LOGO 並全面統一為網站 LOGO](2026-12-23-011-remove-old-app-logo-icons.md) | 資源／圖示統一，不影響執行行為 | 已驗證並推送 `feature/add-cloud-sync`；未合併 main |
 | 2026-12-23 | [012 修正迷你學習模式拖曳時視窗縮成一球（v0.1.8）](2026-12-23-012-widget-mini-drag-size-lock-v018.md) | 修復／Windows 桌面外殼／前端互動防護 | 已部署 Workers 與 GitHub Release `desktop-widget-v0.1.8`；未合併 main |
 | 2026-12-23 | [013 移除桌寵選擇題「點擊選項作答」佔位框與主內容區捲軸拉桿](2026-12-23-013-widget-remove-hint-and-scrollbar.md) | 畫面／互動精簡（純網頁即時生效） | 已驗證並部署 Workers；未合併 main |
+| 2026-12-27 | [001 主畫面測驗頁新增 50 音單行細項分組與不限題數／自訂題數](2026-12-27-001-main-kana-fine-groups-unlimited-quiz.md) | 功能／測驗範圍／出題引擎／交易保存 | 已驗證並部署 Workers；未合併 main |
 
 每新增一筆就追加一列；修復或反轉舊邏輯，也要連回原紀錄。相同日期以三碼流水號區分，不重複使用檔名。
 
