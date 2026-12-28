@@ -317,6 +317,7 @@ export function revisePendingNew(options) {
   const editable = entry => entry.kind === 'new' && entry.status === 'pending' && entry.introducedAt === null;
   const protectedSources = new Set(next.orderedEntries.filter(entry => !editable(entry)).map(entry => entry.sourceId));
   const available = newWords(ctx).filter(word => !protectedSources.has(word.id));
+  const hasReview = next.orderedEntries.some(entry => entry.kind === 'review');
   let slots = Math.max(0, ctx.newLimit - ctx.ledger.startedSourceIds.length);
   let index = 0;
   const oldBySource = new Map(next.orderedEntries.filter(editable).map(entry => [entry.sourceId, entry]));
@@ -326,6 +327,20 @@ export function revisePendingNew(options) {
     const word = available[index++];
     return [oldBySource.get(word.id) ?? makeEntry(next.planId, word.id, 'new')];
   });
+  const canGrowNew = !hasReview
+    && (next.orderedEntries.some(entry => entry.kind === 'new') || (next.orderedEntries.length === 0 && dueEntries(ctx).length === 0))
+    && ctx.newLimit > plan.quotaSnapshot.newLimit;
+  if (canGrowNew) {
+    const existingIds = new Set(next.orderedEntries.map(entry => entry.entryId));
+    while (slots > 0 && index < available.length) {
+      const word = available[index++];
+      const candidate = oldBySource.get(word.id) ?? makeEntry(next.planId, word.id, 'new');
+      if (existingIds.has(candidate.entryId)) continue;
+      existingIds.add(candidate.entryId);
+      next.orderedEntries.push(candidate);
+      slots--;
+    }
+  }
   next.quotaSnapshot.newLimit = ctx.newLimit;
   next.status = next.orderedEntries.every(finished) ? 'completed' : 'active';
   let nextSession = session === null ? null : clone(session);

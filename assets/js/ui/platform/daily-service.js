@@ -129,7 +129,9 @@ export function createDailyService({ store, lang, words, practiceProvider = asyn
         const built = buildDailyPlan(input);
         const exists = rows.dailyPlans[built.plan.planId];
         const ledgerSaved = input.ledger;
-        if (exists && ledgerSaved && built.plan.status === 'active') {
+        const emptyQuotaPlan = exists && exists.orderedEntries.length === 0 && exists.sessionId === null
+          && settings.newLimit > exists.quotaSnapshot.newLimit;
+        if (exists && ledgerSaved && (built.plan.status === 'active' || emptyQuotaPlan)) {
           const session = exists.sessionId ? rows.sessions[exists.sessionId] ?? null : null;
           const plan = clone(exists);
           const completedElsewhere = new Set(Object.values(rows.dailyPlans).filter(other => other.planId !== plan.planId)
