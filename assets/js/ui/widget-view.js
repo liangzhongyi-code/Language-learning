@@ -886,7 +886,7 @@ export async function mountWidget(root) {
     const shellClass = `w-shell mode-${state.viewMode}${settingsOpen ? ' is-settings-open' : ''}${isHovering ? ' is-hovering' : ''}`;
     root.innerHTML = `
       <div class="w-web-bar">
-        <span>角落迷你學習模式（網頁預覽）</span>
+        <h1 class="w-web-title">角落迷你學習模式（網頁預覽）</h1>
         <a href="./index.html">回日文教室 →</a>
       </div>
       <div class="${shellClass}" style="--w-idle-opacity:${idleOpacity}">

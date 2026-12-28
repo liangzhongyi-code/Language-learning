@@ -75,6 +75,13 @@ body[data-page='widget'].is-desktop .w-stage {
   text-decoration: none;
 }
 
+.w-web-title {
+  margin: 0;
+  font-size: inherit;
+  font-weight: 700;
+  line-height: inherit;
+}
+
 body[data-page='widget'].is-desktop .w-web-bar {
   display: none;
 }
@@ -277,6 +284,23 @@ body[data-page='widget'].is-desktop .w-shell.mode-pet {
   opacity: 1;
   transform: translateY(0);
   pointer-events: auto;
+}
+
+@media (hover: none), (pointer: coarse) {
+  .w-shell.mode-pet .w-pet-expand {
+    opacity: 1;
+    pointer-events: auto;
+  }
+  .w-shell.mode-pet .w-pet-actions {
+    opacity: 1;
+    transform: translateY(0);
+    pointer-events: auto;
+  }
+  .w-shell.mode-pet .w-pet-glyph,
+  .w-shell.mode-pet .w-pet-reading,
+  .w-shell.mode-pet .w-pet-sub {
+    transform: translateY(-5cqmin);
+  }
 }
 
 .w-pet-mini-btn {
