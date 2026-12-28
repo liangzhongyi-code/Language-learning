@@ -693,6 +693,11 @@ export function initQuizPage({ lang, words = [], sentences = [], scenes = [], re
       return totalSeen >= items.length && (totalCorrect / totalSeen) >= 0.8;
     };
     const isCustomCount = config.countMode === 'fixed' && !PRESET_COUNTS.includes(config.count);
+    const countNoteText = (poolTotal) => (config.countMode === 'unlimited'
+      ? '不限制總題數：每答完一題立即抽出下一題（不會連出同一題），隨時可點「結束並看結果」結算並檢討錯題。'
+      : supportsRepeat(config.source) && config.countMode === 'fixed' && poolTotal > 0 && config.count > poolTotal
+        ? `目前範圍共有 ${poolTotal} 筆，本局會依出題頻率循環抽滿 ${config.count} 題（相鄰不重複），單獨選一行也能刷到熟。`
+        : '可點「不限題數」一路連刷，或在右側輸入任意自訂題數（1～500 題）。');
 
     /**
      * 切換題型後，原本的級別可能不足四題。
@@ -1026,11 +1031,8 @@ export function initQuizPage({ lang, words = [], sentences = [], scenes = [], re
               placeholder="題數" aria-label="自訂題數" data-custom-count>
             <span>題</span>
           </label></div>
-          <p class="setting-note">${config.countMode === 'unlimited'
-            ? '不限制總題數：每答完一題立即抽出下一題（不會連出同一題），隨時可點「結束並看結果」結算並檢討錯題。'
-            : supportsRepeat(config.source) && config.countMode === 'fixed' && total > 0 && config.count > total
-              ? `目前範圍共有 ${total} 筆，本局會依出題頻率循環抽滿 ${config.count} 題（相鄰不重複），單獨選一行也能刷到熟。`
-              : '可點「不限題數」一路連刷，或在右側輸入任意自訂題數（1～500 題）。'}</p>
+          <p class="setting-note" data-count-note>${countNoteText(total)}</p>
+          <p class="setting-note" data-count-feedback role="status" aria-live="polite" hidden></p>
         </div>
 
         ${errorMessage ? `<div class="notice"><b>無法開始：</b>${esc(errorMessage)}</div>` : ''}
@@ -1121,19 +1123,54 @@ export function initQuizPage({ lang, words = [], sentences = [], scenes = [], re
     });
 
     const customCountInput = mount.querySelector('[data-custom-count]');
-    customCountInput?.addEventListener('change', () => {
-      const next = clampCustomCount(customCountInput.value, config.count);
-      config.countMode = 'fixed';
-      config.count = next;
-      renderSetup();
-    });
+    const customCountWrap = customCountInput?.closest('.quiz-count-custom');
+    const countNoteEl = mount.querySelector('[data-count-note]');
+    const countFeedbackEl = mount.querySelector('[data-count-feedback]');
+    const syncCustomCount = (raw, { commit = false } = {}) => {
+      const text = String(raw ?? '').trim();
+      const parsed = text === '' ? NaN : Number(text);
+      const validInt = Number.isInteger(parsed) && parsed >= CUSTOM_COUNT_MIN && parsed <= CUSTOM_COUNT_MAX;
+      if (!commit) {
+        if (validInt) {
+          config.countMode = 'fixed';
+          config.count = parsed;
+          if (countFeedbackEl) { countFeedbackEl.textContent = ''; countFeedbackEl.hidden = true; }
+        } else if (text !== '' && countFeedbackEl) {
+          countFeedbackEl.textContent = `請輸入 ${CUSTOM_COUNT_MIN}～${CUSTOM_COUNT_MAX} 之間的整數。`;
+          countFeedbackEl.hidden = false;
+        }
+      } else {
+        const next = clampCustomCount(text, config.count);
+        const adjusted = !validInt;
+        config.countMode = 'fixed';
+        config.count = next;
+        if (customCountInput) customCountInput.value = String(next);
+        if (countFeedbackEl) {
+          if (adjusted) {
+            countFeedbackEl.textContent = `自訂題數限 ${CUSTOM_COUNT_MIN}～${CUSTOM_COUNT_MAX} 題，已調整為 ${next} 題。`;
+            countFeedbackEl.hidden = false;
+          } else {
+            countFeedbackEl.textContent = '';
+            countFeedbackEl.hidden = true;
+          }
+        }
+      }
+      const activeChip = String(resolveCount(total).chip);
+      mount.querySelectorAll('[data-set="count"]').forEach((btn) => {
+        btn.setAttribute('aria-pressed', String(btn.dataset.value) === activeChip ? 'true' : 'false');
+      });
+      if (customCountWrap) {
+        const customActive = config.countMode === 'fixed' && !PRESET_COUNTS.includes(config.count);
+        customCountWrap.classList.toggle('is-active', customActive);
+      }
+      if (countNoteEl) countNoteEl.textContent = countNoteText(total);
+    };
+    customCountInput?.addEventListener('input', () => syncCustomCount(customCountInput.value, { commit: false }));
+    customCountInput?.addEventListener('change', () => syncCustomCount(customCountInput.value, { commit: true }));
     customCountInput?.addEventListener('keydown', (event) => {
       if (event.key === 'Enter') {
         event.preventDefault();
-        const next = clampCustomCount(customCountInput.value, config.count);
-        config.countMode = 'fixed';
-        config.count = next;
-        renderSetup();
+        syncCustomCount(customCountInput.value, { commit: true });
       }
     });
 
@@ -1171,6 +1208,10 @@ export function initQuizPage({ lang, words = [], sentences = [], scenes = [], re
 
   async function start() {
     if (phase !== 'setup' || sourceLoading || sourceError || !sourceReady(config.source)) return;
+    const customInput = mount.querySelector('[data-custom-count]');
+    if (customInput && customInput.value.trim() !== '' && config.countMode === 'fixed') {
+      config.count = clampCustomCount(customInput.value, config.count);
+    }
     phase = 'starting';
     mount.querySelectorAll('button').forEach((button) => { button.disabled = true; });
     try {
