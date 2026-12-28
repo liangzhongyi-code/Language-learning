@@ -47,8 +47,8 @@ import {
 } from './platform/video-store.js';
 
 const MAX_SPEAK_MS = 10000;
-const MAX_JSON_FILE_BYTES = 2_000_000;
-const MAX_LYRICS_FILE_BYTES = 512_000;
+const MAX_JSON_FILE_BYTES = 2000000;
+const MAX_LYRICS_FILE_BYTES = 512000;
 
 const esc = (s) =>
   String(s ?? '')

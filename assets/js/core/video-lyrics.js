@@ -10,7 +10,7 @@
 
 export const MAX_CUSTOM_VIDEOS = 50;
 export const MAX_CUES_PER_VIDEO = 500;
-export const MAX_INPUT_CHARS = 200_000;
+export const MAX_INPUT_CHARS = 200000;
 export const MAX_TITLE_LEN = 120;
 export const MAX_ARTIST_LEN = 80;
 export const MAX_TEXT_LEN = 400;
@@ -566,7 +566,7 @@ export function autoKanjiSegments(text) {
  */
 export function parseVideoBundleJson(jsonText, { now = Date.now(), defaultLang = 'ja' } = {}) {
   const rawStr = String(jsonText ?? '').trim();
-  if (!rawStr || rawStr.length > 2_000_000) {
+  if (!rawStr || rawStr.length > 2000000) {
     return { ok: false, error: '檔案為空或超過大小上限（2 MB）。', videos: [] };
   }
   let parsed;
