@@ -145,7 +145,9 @@ export function createQuizService({ store, lang, now = Date.now }) {
 
   /**
    * 無限連刷模式單題入帳：直接透過共用 reviewChanges 寫入 reviewEvents、itemStates、
-   * stats、dailyLedger、studyCalendar 與 achievements，不建立固定題面的 active session。
+   * stats、dailyLedger、studyCalendar 與 achievements，並同步維護對應的 completed session，
+   * 確保每筆 reviewEvent 皆有完整 session 與題面關聯可通過備份匯出與雲端同步驗證，
+   * 同時不會出現在 listActive() 的固定題序續答清單中。
    */
   async function submitUnlimited({ sessionId, entryId, source, question, response, reviewId, answeredAt = now(), kanjiMode = 'show', hintUsed = false }) {
     if (!SOURCES.includes(source) || !question?.sourceId) fail('INVALID_DATA', '題目資料不完整，無法保存。');
@@ -155,12 +157,24 @@ export function createQuizService({ store, lang, now = Date.now }) {
     answer({ questions: [q] }, 0, clone(response));
     return store.commit({
       operationId: `quiz-unlimited-${reviewId}`,
+      large: true,
       async load(repo) {
-        return { context: await loadReviewContext(repo, { sourceId: q.sourceId, sessionId, statsKey: `${lang}:${source}` }) };
+        const [session, context] = await Promise.all([
+          repo.get('sessions', sessionId),
+          loadReviewContext(repo, { sourceId: q.sourceId, sessionId, statsKey: `${lang}:${source}` }),
+        ]);
+        return { session, context };
       },
       build(rows, meta) {
         const old = rows.context.sessionEvents.find((e) => e.reviewId === reviewId);
         if (old) return { changes: [], value: { replay: true, correct: old.correct } };
+        const existing = rows.session ? clone(rows.session) : null;
+        if (existing && (existing.lang !== lang || existing.source !== source || existing.planId !== null)) {
+          fail('ENTRY_CONFLICT', '這一局的紀錄不一致，請重新開始。');
+        }
+        if (existing && existing.orderedEntryIds.includes(entryId)) {
+          fail('ENTRY_CONFLICT', '這題已提交。');
+        }
         const event = createReviewEvent({
           sessionId,
           entryId,
@@ -173,7 +187,28 @@ export function createQuizService({ store, lang, now = Date.now }) {
           answerContext: { submitted: true, kanjiMode, hintUsed },
         });
         const { applied, changes } = reviewChanges({ event, context: rows.context, timeZone: meta.timeZone, now: answeredAt });
-        changes.push({ store: 'stats', key: applied.scopeKey, value: applied.statsScope });
+        const nextSession = existing ?? {
+          sessionId,
+          lang,
+          source,
+          mode: 'unlimited',
+          planId: null,
+          orderedEntryIds: [],
+          submittedReviewIds: [],
+          questionSnapshots: {},
+          status: 'completed',
+          createdAt: answeredAt,
+          completedAt: answeredAt,
+        };
+        nextSession.orderedEntryIds.push(entryId);
+        nextSession.submittedReviewIds.push(reviewId);
+        nextSession.questionSnapshots[entryId] = q;
+        nextSession.status = 'completed';
+        nextSession.completedAt = Math.max(answeredAt, nextSession.createdAt);
+        changes.push(
+          { store: 'sessions', key: sessionId, value: nextSession },
+          { store: 'stats', key: applied.scopeKey, value: applied.statsScope },
+        );
         return { changes, value: { correct: applied.event.correct } };
       },
     });
