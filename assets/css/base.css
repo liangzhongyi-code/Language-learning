@@ -269,6 +269,8 @@ footer.wrap {
   gap: 8px;
   flex-shrink: 0;
   flex-wrap: wrap;
+  max-width: 100%;
+  min-width: 0;
 }
 
 .lang-switch,
@@ -1691,7 +1693,12 @@ html.has-keyboard .cz-word .key {
     justify-content: flex-start;
     overflow-x: auto;
     flex-wrap: nowrap;
-    padding-bottom: 4px;
+    padding-bottom: 2px;
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+  }
+  .tabs::-webkit-scrollbar {
+    display: none;
   }
   .nav-more,
   .appearance,
@@ -1712,10 +1719,29 @@ html.has-keyboard .cz-word .key {
   }
   .topbar-right {
     margin-left: auto;
+    flex-shrink: 1;
+    justify-content: flex-end;
+    gap: 6px;
   }
 }
 
 @media (max-width: 640px) {
+  .topbar-right .lang-switch,
+  .topbar-right .help-link,
+  .topbar-right .appearance-toggle,
+  .topbar-right .cloud-login,
+  .topbar-right .cloud-trigger {
+    padding: 4px 10px;
+    font-size: 12.5px;
+    min-height: 36px;
+  }
+  .tabs {
+    gap: 4px;
+  }
+  .tabs .tab {
+    padding: 5px 10px;
+    font-size: 13px;
+  }
   .wrap {
     padding: 16px 12px 36px;
   }
