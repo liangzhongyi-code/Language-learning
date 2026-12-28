@@ -19,6 +19,7 @@ test('H03 設定：只有 /api/* 先進 Worker，靜態目錄為白名單複製�
 test('TD-8 正式設定不含測試覆寫', () => {
   const vars = readWranglerConfig().vars ?? {};
   assert.equal('GOOGLE_OAUTH_BASE' in vars, false);
+  assert.equal('RESEND_API_BASE' in vars, false);
   assert.notEqual(vars.ENVIRONMENT, 'test');
 });
 

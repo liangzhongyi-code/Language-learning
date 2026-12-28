@@ -2,6 +2,8 @@ import { decodeIssueCode } from '../core/issue-code.js';
 
 const MEMBERS_PATH = '/api/admin/members';
 const REPORTS_PATH = '/api/admin/reports';
+const EMAIL_STATUS_PATH = '/api/admin/email/status';
+const EMAIL_TEST_PATH = '/api/admin/email/test';
 const ROLE_LABELS = new Map([
   ['owner', '擁有者'],
   ['admin', '管理員'],
@@ -30,6 +32,9 @@ const ERROR_MESSAGES = new Map([
   ['ACCOUNT_CHANGED', '帳號已變更，請重新載入頁面。'],
   ['NOT_FOUND', '找不到指定項目，請重新整理後再試。'],
   ['CONFLICT', '資料已變更，請重新整理後再試。'],
+  ['EMAIL_NOT_CONFIGURED', '尚未設定 RESEND_API_KEY，無法寄送測試信。'],
+  ['EMAIL_NO_RECIPIENT', '找不到收件人信箱（請確認白名單已有 owner 或設定 RESEND_TO）。'],
+  ['EMAIL_SEND_FAILED', 'Resend 寄信失敗，請檢查 API Key、寄件人設定或 Resend 後台日誌。'],
 ]);
 const DATE_FORMAT = new Intl.DateTimeFormat('zh-TW', {
   year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
@@ -74,6 +79,8 @@ function createAdminApi() {
     removeMember: (email) => request(MEMBERS_PATH + '/' + encodeURIComponent(email), { method: 'DELETE' }),
     listReports: (status) => request(REPORTS_PATH + (status && status !== 'all' ? '?status=' + encodeURIComponent(status) : '')),
     updateReport: (id, data) => request(REPORTS_PATH + '/' + encodeURIComponent(id), { method: 'PATCH', data }),
+    emailStatus: () => request(EMAIL_STATUS_PATH),
+    sendTestEmail: () => request(EMAIL_TEST_PATH, { method: 'POST' }),
   };
 }
 
@@ -368,9 +375,52 @@ export async function initAdminPage({
   const reloadReportsBtn = button('重新整理回報', () => void refreshReports());
   filterBar.append(filterChips, reloadReportsBtn);
 
+  const notifyBar = element('div');
+  notifyBar.className = 'admin-notify-bar';
+  notifyBar.hidden = true;
+  const notifyText = element('span');
+  notifyText.className = 'admin-notify-text';
+  const testEmailBtn = button('寄送測試信', async () => {
+    if (reportBusy || typeof api.sendTestEmail !== 'function') return;
+    reportBusy = true;
+    testEmailBtn.disabled = true;
+    showStatus('正在透過 Resend 寄送測試信…');
+    try {
+      const res = await api.sendTestEmail();
+      showStatus(`已寄出測試通知信（收件人 ${res?.recipientCount ?? 1} 位），請至信箱確認。`);
+    } catch (error) {
+      handleError(error, '無法寄送測試信，請稍後再試。');
+    } finally {
+      reportBusy = false;
+      testEmailBtn.disabled = false;
+    }
+  });
+  testEmailBtn.hidden = true;
+  notifyBar.append(notifyText, testEmailBtn);
+
+  async function refreshEmailStatus() {
+    if (typeof api.emailStatus !== 'function') return;
+    try {
+      const info = await api.emailStatus();
+      if (!info || typeof info.configured !== 'boolean') return;
+      notifyBar.hidden = false;
+      if (info.configured) {
+        notifyText.textContent = info.recipientCount > 0
+          ? `Resend 郵件通知：已啟用（新回報自動寄給 ${info.recipientCount} 位收件人）`
+          : 'Resend 郵件通知：已設定金鑰，但找不到收件人';
+        testEmailBtn.hidden = !isOwner || info.recipientCount <= 0;
+      } else {
+        notifyText.textContent = 'Resend 郵件通知：尚未設定 RESEND_API_KEY（目前僅保留於此收件箱）';
+        testEmailBtn.hidden = true;
+      }
+    } catch {
+      notifyBar.hidden = true;
+    }
+  }
+
   const reportList = element('div');
   reportList.className = 'admin-report-list';
-  reportsPanel.append(filterBar, reportList);
+  reportsPanel.append(notifyBar, filterBar, reportList);
 
   function updateReportCounts(counts = {}) {
     const labelMap = {
@@ -521,6 +571,7 @@ export async function initAdminPage({
       void refresh();
     } else {
       slot.replaceChildren(reportsPanel);
+      void refreshEmailStatus();
       void refreshReports();
     }
   }

@@ -75,6 +75,39 @@ export function canonicalCloudHref(href) {
 
 const isCloudSite = () => cloudMode(window.location.origin, CLOUD_CONFIG) === 'cloud';
 
+const CF_WEB_ANALYTICS_BEACON = 'https://static.cloudflareinsights.com/beacon.min.js';
+const CF_WEB_ANALYTICS_TOKEN_RE = /^[a-f0-9]{16,64}$/i;
+
+/**
+ * 僅在雲端正式站、非桌寵外殼且已填入合法 token 時，動態掛載 Cloudflare Web Analytics 無 Cookie 統計腳本。
+ * 頁面處於 Speculation Rules 預渲染期間時會延後至正式啟用後才注入，避免虛增瀏覽次數。
+ */
+export function installWebAnalytics({
+  doc = typeof document !== 'undefined' ? document : null,
+  win = typeof window !== 'undefined' ? window : null,
+  config = CLOUD_CONFIG,
+} = {}) {
+  if (!doc || !win) return false;
+  if (cloudMode(win.location?.origin, config) !== 'cloud') return false;
+  if (win.__LANG_LEARN_WIDGET__) return false;
+  const token = typeof config?.webAnalyticsToken === 'string' ? config.webAnalyticsToken.trim() : '';
+  if (!CF_WEB_ANALYTICS_TOKEN_RE.test(token)) return false;
+  const mount = () => {
+    if (doc.querySelector?.('script[data-cf-beacon]')) return;
+    const script = doc.createElement('script');
+    script.defer = true;
+    script.src = CF_WEB_ANALYTICS_BEACON;
+    script.setAttribute('data-cf-beacon', JSON.stringify({ token }));
+    (doc.head || doc.body || doc.documentElement)?.appendChild(script);
+  };
+  if (doc.prerendering) {
+    doc.addEventListener?.('prerenderingchange', mount, { once: true });
+  } else {
+    mount();
+  }
+  return true;
+}
+
 function pageHref(prefix, file, cloud) {
   const raw = `${prefix}${file}`;
   return cloud ? canonicalCloudHref(raw) : raw;
@@ -383,6 +416,7 @@ export function renderNav() {
   normalizeCloudLinks();
   installSpeculationRules();
   warmCoreAssets('../');
+  installWebAnalytics();
 }
 
 /**
@@ -415,4 +449,5 @@ export function renderRootNav(currentKey, { account = true } = {}) {
   normalizeCloudLinks();
   installSpeculationRules();
   warmCoreAssets('./');
+  installWebAnalytics();
 }

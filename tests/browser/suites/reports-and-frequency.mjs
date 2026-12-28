@@ -97,6 +97,12 @@ export async function run({ page, origin }) {
       };
       return route.fulfill({ json: { reports: filtered, counts } });
     }
+    if (path === '/api/admin/email/status' && method === 'GET') {
+      return route.fulfill({ json: { configured: true, from: '語言學習 <onboarding@resend.dev>', recipientCount: 1 } });
+    }
+    if (path === '/api/admin/email/test' && method === 'POST') {
+      return route.fulfill({ json: { ok: true, id: 'email_browser_test', recipientCount: 1 } });
+    }
     if (path.startsWith('/api/admin/reports/') && method === 'PATCH') {
       const id = decodeURIComponent(path.slice('/api/admin/reports/'.length));
       const target = reports.find((r) => r.id === id);
@@ -144,6 +150,9 @@ export async function run({ page, origin }) {
   await page.getByRole('tab', { name: '問題回報' }).click();
   await page.locator('.admin-report-card', { hasText: `畫面問題 ${xss}` }).waitFor();
   assert.equal(await page.evaluate(() => window.reportXss), undefined);
+  await page.locator('.admin-notify-bar', { hasText: 'Resend 郵件通知：已啟用' }).waitFor();
+  await page.getByRole('button', { name: '寄送測試信', exact: true }).click();
+  await page.locator('#app [role="status"]', { hasText: '已寄出測試通知信' }).waitFor();
 
   await page.getByRole('button', { name: '標為已讀', exact: true }).click();
   await page.locator('.admin-report-card .report-status.is-read').waitFor();

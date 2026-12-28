@@ -14,6 +14,7 @@ import {
   handleAdminListReports,
   handleAdminUpdateReport,
 } from './reports.js';
+import { handleAdminEmailStatus, handleAdminEmailTest } from './email.js';
 import { handleSpeechStatus, handleSpeechTranscribe } from './speech.js';
 import {
   handleVideoStatus,
@@ -51,6 +52,8 @@ const routes = new Map([
   ['POST /api/reports', handleCreateReport],
   ['GET /api/reports/mine', handleListMyReports],
   ['GET /api/admin/reports', handleAdminListReports],
+  ['GET /api/admin/email/status', handleAdminEmailStatus],
+  ['POST /api/admin/email/test', handleAdminEmailTest],
   ['GET /api/speech/status', handleSpeechStatus],
   ['POST /api/speech/transcribe', handleSpeechTranscribe],
   ['GET /api/videos/status', handleVideoStatus],

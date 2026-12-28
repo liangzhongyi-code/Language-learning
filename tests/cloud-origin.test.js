@@ -13,9 +13,11 @@ const CONFIG = {
 };
 
 test('H05 正式設定凍結且合法；本機、APP 與其他網址一律不啟用雲端', () => {
-  assert.deepEqual(Object.keys(CLOUD_CONFIG).sort(), ['legacyOrigins', 'newSiteUrl', 'siteOrigin']);
+  assert.deepEqual(Object.keys(CLOUD_CONFIG).sort(), ['legacyOrigins', 'newSiteUrl', 'siteOrigin', 'webAnalyticsToken']);
   assert.ok(Object.isFrozen(CLOUD_CONFIG));
   assert.ok(Object.isFrozen(CLOUD_CONFIG.legacyOrigins));
+  assert.equal(typeof CLOUD_CONFIG.webAnalyticsToken, 'string');
+  assert.match(CLOUD_CONFIG.webAnalyticsToken, /^(?:|[a-f0-9]{16,64})$/i);
   assert.equal(normalizeOrigin(CLOUD_CONFIG.siteOrigin), CLOUD_CONFIG.siteOrigin);
   assert.equal(cloudMode(CLOUD_CONFIG.siteOrigin, CLOUD_CONFIG), 'cloud');
   for (const origin of CLOUD_CONFIG.legacyOrigins) assert.equal(cloudMode(origin, CLOUD_CONFIG), 'legacy', origin);

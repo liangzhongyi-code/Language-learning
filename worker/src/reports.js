@@ -10,6 +10,7 @@ import { requireMatchingAccount } from './access.js';
 import { requireStaff } from './admin.js';
 import { accessMode, nowSec } from './config.js';
 import * as db from './db.js';
+import { notifyNewReport } from './email.js';
 
 const BODY_MAX = 8192;
 const SUMMARY_MAX = 100;
@@ -136,6 +137,19 @@ export const handleCreateReport = requireMatchingAccount(async (request, env, ct
     const retryAfter = Math.max(1, oldest + REPORT_RATE_WINDOW_SEC - now);
     return json({ error: 'RATE_LIMITED' }, 429, { 'Retry-After': String(retryAfter) });
   }
+
+  const notifyTask = notifyNewReport(env, {
+    id,
+    category: body.category,
+    pagePath,
+    summary,
+    detail,
+    issueCode,
+    userEmail: user.email,
+    createdAt: now,
+  });
+  if (typeof ctx?.waitUntil === 'function') ctx.waitUntil(notifyTask);
+  else void notifyTask.catch(() => {});
 
   return json({
     id,

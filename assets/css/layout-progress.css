@@ -430,6 +430,24 @@
   margin-bottom: 16px;
 }
 
+.admin-notify-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 14px;
+  padding: 10px 14px;
+  border: var(--border-w-soft) solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--surface-2);
+}
+
+.admin-notify-text {
+  font-size: 13.5px;
+  color: var(--dim);
+}
+
 .admin-report-actions {
   display: flex;
   flex-wrap: wrap;

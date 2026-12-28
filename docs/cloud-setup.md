@@ -118,7 +118,29 @@ npx wrangler deploy
 4. 兩台裝置分別練習，確認衝突時會出現「用雲端的／用這台的／稍後再說」。
 5. 用 `npx wrangler tail` 觀察快照下載的 CPU 時間：免費方案每次請求的 CPU 上限是 10ms，紀錄很大時要特別確認。
 
-## 9. 舊站搬家提示
+## 9. 選用：流量分析（Cloudflare Web Analytics）與回報通知（Resend）
+
+### Cloudflare Web Analytics（無 Cookie 匿名流量統計）
+
+1. 到 Cloudflare Dashboard → **Analytics & Logs** → **Web Analytics** → **Add a site**。
+2. 輸入網站主機名稱，取得公開的 32 碼十六進位 `token`。
+3. 將該 token 填入 `assets/js/config/cloud.js` 的 `webAnalyticsToken`，再執行 `npx wrangler deploy`。
+4. 只有雲端正式站（非本機、非舊站、非桌寵外殼）且 token 格式正確時才會載入 beacon 腳本；留空則完全不載入。
+
+### Resend 問題回報即時寄信通知
+
+1. 在 Resend 建立帳號並產生 API Key。
+2. 於本機終端機將金鑰存成 Worker Secret（不要寫進任何檔案）：
+
+```bash
+npx wrangler secret put RESEND_API_KEY
+```
+
+3. 預設收件人會自動讀取 D1 `allowed_emails` 中 `role = 'owner'` 的信箱；若要指定其他收件人，可在 `wrangler.jsonc` 的 `vars` 設定 `RESEND_TO`（多個時以逗號分隔，例如 `owner@example.com`）。
+4. 未設定 `RESEND_FROM` 時會使用 Resend 內建測試寄件人（僅能寄給註冊 Resend 的站長信箱）；待日後驗證自有網域後，再於 `wrangler.jsonc` 的 `vars` 補上 `RESEND_FROM`（例如 `語言學習 <noreply@example.com>`）。
+5. 登入管理後台 → 切至「問題回報」分頁，即可看到目前 Resend 狀態，擁有者可按「寄送測試信」立即驗證收信。
+
+## 10. 舊站搬家提示
 
 GitHub Pages 舊站使用同一份前端。`cloud.js` 填好 `legacyOrigins` 與 `newSiteUrl` 並推送到 GitHub 後，舊站各頁會顯示搬家提示。這一步會影響公開的舊網站，推送前請再確認一次。
 

@@ -21,6 +21,16 @@ export async function findAllowed(db, email) {
 }
 
 /**
+ * 列出所有擁有者（role = 'owner'）的信箱，供系統通知郵件自動收件使用。
+ */
+export async function listOwnerEmails(db) {
+  const { results } = await db
+    .prepare("SELECT email FROM allowed_emails WHERE role = 'owner' ORDER BY email")
+    .all();
+  return (results || []).map((row) => row.email).filter(Boolean);
+}
+
+/**
  * 新增一筆登入狀態（state 只存雜湊）。
  */
 export async function insertLoginState(db, { stateHash, codeVerifier, returnTo, expiresAt }) {
