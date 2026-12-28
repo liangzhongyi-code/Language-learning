@@ -31,7 +31,7 @@
   box-shadow: var(--shadow-sm);
   min-width: 0;
   content-visibility: auto;
-  contain-intrinsic-size: auto 108px;
+  contain-intrinsic-block-size: auto 128px;
   transition: transform var(--t-fast), box-shadow var(--t-fast);
 }
 
@@ -51,7 +51,7 @@
   font-weight: 900;
   line-height: 1.25;
   color: var(--ink);
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
   margin-right: 6px;
 }
 
@@ -83,9 +83,8 @@
   flex-wrap: wrap;
   gap: 4px;
   align-content: flex-start;
-  justify-content: flex-end;
-  max-width: 112px;
-  flex-shrink: 0;
+  justify-content: flex-start;
+  margin-top: 8px;
 }
 
 .word [data-favorite][aria-pressed='true'] {

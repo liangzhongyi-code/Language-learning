@@ -89,11 +89,11 @@ function wordCard(word, lang, favorites, disabled, saving) {
           <span class="word-target">${esc(word.target)}</span>${reading}${romaji}
         </div>
         <div class="word-zh">${esc(word.zh)}</div>
-      </div>
-      <div class="word-tags">
-        <span class="tag">${esc(POS_LABEL[word.pos] || word.pos)}</span>
-        <span class="tag">${esc(word.categoryLabel)}</span>
-        <span class="tag">${esc(word.levelLabel)}</span>
+        <div class="word-tags">
+          <span class="tag">${esc(POS_LABEL[word.pos] || word.pos)}</span>
+          <span class="tag">${esc(word.categoryLabel)}</span>
+          <span class="tag">${esc(word.levelLabel)}</span>
+        </div>
       </div>
       <div style="display:flex;flex-direction:column;gap:8px;flex-shrink:0">
         <button type="button" class="btn ghost" data-favorite="${esc(word.id)}"
