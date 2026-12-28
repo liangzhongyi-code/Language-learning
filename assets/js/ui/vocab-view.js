@@ -218,7 +218,7 @@ export function initVocabPage({ lang, words, mount, noticeHost, store } = {}) {
         });
 
   mount.innerHTML = `
-    <input class="field" type="search" placeholder="搜尋中文、英文或拼音…" aria-label="搜尋單字">
+    <input class="field" type="search" placeholder="${lang === 'ja' ? '搜尋中文、日文、假名或羅馬拼音…' : '搜尋中文或英文…'}" aria-label="搜尋單字">
     <div class="filter-bar">
       ${levelPanel}
       ${filterPanelHtml({

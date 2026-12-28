@@ -1162,7 +1162,7 @@ export function initVideoPage({
     const customSection = customVideos.length
       ? `<div class="vid-grid">${customVideos.map(renderVideoCard).join('')}</div>`
       : `<div class="card">
-          <p>尚未匯入本機手動歌詞影片。若想自行貼 LRC／SRT 字幕，點下方「<strong>＋ 手動匯入歌詞（本機）</strong>」即可。</p>
+          <p>尚未匯入本機手動歌詞影片。若想自行貼 LRC／SRT 字幕，點上方「<strong>＋ 手動匯入歌詞（本機）</strong>」即可。</p>
         </div>`;
 
     return `
