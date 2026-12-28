@@ -91,10 +91,11 @@ for (const [name, [key, value]] of files) {
   const path = new URL(name, output);
   let previous;
   try { previous = await readFile(path, 'utf8'); } catch (error) { if (error.code !== 'ENOENT') throw error; }
+  const normalizedPrevious = previous?.replace(/\r\n/g, '\n');
   if (check) {
-    if (previous !== text) throw new Error(`catalog 與原題庫不同，請重新生成：${name}`);
+    if (normalizedPrevious !== text) throw new Error(`catalog 與原題庫不同，請重新生成：${name}`);
   } else {
-    if (previous !== undefined && !previous.startsWith(marker)) throw new Error(`拒絕覆寫非生成檔：${name}`);
+    if (normalizedPrevious !== undefined && !normalizedPrevious.startsWith(marker)) throw new Error(`拒絕覆寫非生成檔：${name}`);
     await writeFile(path, text);
   }
 }
