@@ -89,8 +89,8 @@ export function initHistoryPage({ lang, mount }) {
     const reminder = data.reminder;
     const permission = permissionState();
     const reminderInfo = reminderStatus({ prefs: reminder, permission, platform: 'web', outboxRows: data.outbox });
-    const toggle = (key, label, note) => `<label class="backup-choose" style="display:flex;gap:8px;align-items:center;min-height:44px">
-      <input type="checkbox" data-pref="${key}" ${prefs[key] ? 'checked' : ''}> ${esc(label)}<span class="hint">　${esc(note)}</span></label>`;
+    const toggle = (key, label, note) => `<label class="backup-choose history-toggle">
+      <input type="checkbox" data-pref="${key}" ${prefs[key] ? 'checked' : ''}><span class="history-toggle-text"><span class="history-toggle-title">${esc(label)}</span><span class="hint">${esc(note)}</span></span></label>`;
     shell.innerHTML = `
       <div class="progress-grid">
         <div class="progress-stats-col">
@@ -116,7 +116,7 @@ export function initHistoryPage({ lang, mount }) {
           <p class="setting-note">學習日依固定時區（${esc(data.meta.timeZone)}）計算。斷了連續天數不會抹掉累計與已解鎖的成就。</p>
           ${calendarHtml(today)}
         </div>
-        <div class="card">
+        <div class="card progress-achievements">
           <h2 class="backup-title">成就（英日文合計：${all.totalReviews} 題、${all.totalDays} 天）</h2>
           <ul class="badge-list">${ACHIEVEMENTS.map((a) => {
             const row = data.unlocked[a.id];
