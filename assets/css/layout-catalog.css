@@ -152,12 +152,14 @@
 
 .gram-list {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 16px;
 }
 
 .gram-list > .card {
+  min-width: 0;
   content-visibility: auto;
-  contain-intrinsic-size: auto 440px;
+  contain-intrinsic-block-size: auto 440px;
   overflow-x: clip;
 }
 
@@ -218,7 +220,7 @@
   content: '語序不同';
   position: absolute;
   top: -10px;
-  right: -4px;
+  right: 4px;
   font-size: 9.5px;
   font-weight: 800;
   letter-spacing: 0.04em;
@@ -297,6 +299,8 @@ html.no-lines .gap-mid svg {
   border-left: 4px solid var(--accent-fill);
   border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
   background: var(--surface-2);
+  max-width: 100%;
+  overflow-wrap: anywhere;
 }
 
 .full-line {
@@ -308,6 +312,13 @@ html.no-lines .gap-mid svg {
   align-items: center;
   gap: 10px;
   flex-wrap: wrap;
+  max-width: 100%;
+}
+
+.full-line > span {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
 }
 
 .full-line .meta {
