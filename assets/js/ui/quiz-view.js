@@ -686,9 +686,11 @@ export function initQuizPage({ lang, words = [], sentences = [], scenes = [], re
       let totalCorrect = 0;
       for (const item of items) {
         const rec = progress?.items?.[item.id];
-        if (!rec || !rec.seen) return false;
-        totalSeen += rec.seen;
-        totalCorrect += rec.correct || 0;
+        const seen = Number(rec?.n) || 0;
+        if (!rec || seen <= 0) return false;
+        const wrong = Number(rec.w) || 0;
+        totalSeen += seen;
+        totalCorrect += Math.max(0, seen - wrong);
       }
       return totalSeen >= items.length && (totalCorrect / totalSeen) >= 0.8;
     };
