@@ -474,7 +474,7 @@ export function initExamPage({ lang = 'ja', loadDataset, mount, noticeHost }) {
             ${isFlagged ? '已標記檢查' : '標記待檢查'}
           </button>
         </div>
-        ${q.ask ? `<p class="exam-q-ask" lang="ja">${esc(q.ask)}</p>` : ''}
+        ${q.ask && q.ask !== q.stem ? `<p class="exam-q-ask" lang="ja">${esc(q.ask)}</p>` : ''}
         ${passageBlock}
         <div class="exam-stem" lang="ja">${underlinedHtml(q.stem, q.passage ? null : q.underline)}</div>
 
