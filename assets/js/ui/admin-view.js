@@ -1,4 +1,5 @@
 import { decodeIssueCode } from '../core/issue-code.js';
+import { cloudLoginHref } from './cloud-view.js';
 
 const MEMBERS_PATH = '/api/admin/members';
 const REPORTS_PATH = '/api/admin/reports';
@@ -111,17 +112,37 @@ export async function initAdminPage({
     return;
   }
 
-  function denyAccess() {
-    mount.replaceChildren(status);
+  function denyAccess({ showLogin = false } = {}) {
+    const card = element('div');
+    card.className = 'card report-gate';
+    const actions = element('div');
+    actions.className = 'actions';
+    if (showLogin) {
+      const login = element('a', '用 Google 登入');
+      login.className = 'btn';
+      login.href = cloudLoginHref({
+        pathname: globalThis.location?.pathname || '/admin',
+        search: globalThis.location?.search || '',
+      });
+      actions.append(login);
+    }
+    const home = element('a', '回到首頁');
+    home.className = 'btn ghost';
+    home.href = './index.html';
+    actions.append(home);
+    card.append(status, actions);
+    mount.replaceChildren(card);
     showStatus('需要管理權限');
   }
 
   function handleError(error, fallback) {
     if (error?.code === 'ACCOUNT_CHANGED') {
-      denyAccess();
+      denyAccess({ showLogin: true });
       showStatus(ERROR_MESSAGES.get(error.code));
-    } else if (error?.status === 401 || ['UNAUTHENTICATED', 'NOT_ALLOWED', 'NOT_STAFF'].includes(error?.code)) {
-      denyAccess();
+    } else if (error?.status === 401 || error?.code === 'UNAUTHENTICATED') {
+      denyAccess({ showLogin: true });
+    } else if (['NOT_ALLOWED', 'NOT_STAFF'].includes(error?.code)) {
+      denyAccess({ showLogin: false });
     } else {
       showStatus(ERROR_MESSAGES.get(error?.code) ?? fallback);
     }

@@ -628,6 +628,10 @@
   gap: 12px;
 }
 
+.compact-links.cols-3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
 .compact-link {
   background: var(--surface);
   border: var(--border-w) solid var(--border-strong);
@@ -687,7 +691,8 @@
   .feature-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .compact-links {
+  .compact-links,
+  .compact-links.cols-3 {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .lobby-grid {
@@ -705,7 +710,8 @@
   .feature-card.span-2 {
     grid-column: span 1;
   }
-  .compact-links {
+  .compact-links,
+  .compact-links.cols-3 {
     grid-template-columns: 1fr;
   }
   .mini-stats {
