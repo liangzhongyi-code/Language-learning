@@ -1,14 +1,35 @@
 {
-  "date": "2026-08-21",
-  "url": "http://localhost:9240",
+  "date": "2026-12-29",
+  "url": "https://lang-learn.lang-learn.workers.dev/",
+  "branch": "feature/add-cloud-sync",
+  "baselineScore": 72,
   "healthScore": 99,
-  "baselineScore": 95,
+  "categoryScores": {
+    "console": 100,
+    "links": 100,
+    "visual": 100,
+    "functional": 100,
+    "ux": 94,
+    "performance": 95,
+    "content": 100,
+    "accessibility": 100
+  },
   "issues": [
-    { "id": "ISSUE-001", "title": "測驗頁下一題落在視窗外", "severity": "medium", "category": "ux", "status": "fixed" },
-    { "id": "ISSUE-002", "title": "國旗 emoji 在 Windows 渲染成 GB/JP", "severity": "medium", "category": "visual", "status": "fixed" },
-    { "id": "ISSUE-003", "title": "教學頁連接線開關位置描述錯誤", "severity": "low", "category": "content", "status": "fixed" },
-    { "id": "ISSUE-004", "title": "本機 serve clean-URL 造成相對連結 404", "severity": "medium", "category": "functional", "status": "fixed" },
-    { "id": "ISSUE-005", "title": "假名卡例字朗讀鍵無法鍵盤操作", "severity": "medium", "category": "accessibility", "status": "deferred" }
-  ],
-  "categoryScores": { "console": 100, "links": 100, "visual": 100, "functional": 100, "ux": 100, "performance": 100, "content": 100, "accessibility": 92 }
+    { "id": "ISSUE-001", "title": "Unlimited quiz breaks backup export & cloud sync", "severity": "critical", "category": "functional", "status": "verified", "commit": "63ed9a0" },
+    { "id": "ISSUE-002", "title": "Daily quota 0 -> 5 locks today's plan empty", "severity": "high", "category": "functional", "status": "verified", "commit": "330be09" },
+    { "id": "ISSUE-004", "title": "Grammar mobile cards clip horizontally at 390px", "severity": "high", "category": "visual", "status": "verified", "commit": "522f87b" },
+    { "id": "ISSUE-005", "title": "Vocabulary desktop 4-col cards break words mid-word", "severity": "high", "category": "visual", "status": "verified", "commit": "00352fe" },
+    { "id": "ISSUE-006", "title": "Classroom mobile header clips 教學 and shows native scrollbar", "severity": "high", "category": "visual", "status": "verified", "commit": "caac38e" },
+    { "id": "ISSUE-007", "title": "Active chip hover contrast collapses to ~1.2:1", "severity": "high", "category": "accessibility", "status": "verified", "commit": "4c500ec" },
+    { "id": "ISSUE-008", "title": "JLPT N5 reading question prompt rendered twice", "severity": "medium", "category": "functional", "status": "verified", "commit": "faefeef" },
+    { "id": "ISSUE-009", "title": "Library empty book name shows storage failure error", "severity": "medium", "category": "functional", "status": "verified", "commit": "db84100" },
+    { "id": "ISSUE-010", "title": "Quiz custom count re-renders setup and swallows Start click", "severity": "medium", "category": "ux", "status": "verified", "commit": "b94b1e5" },
+    { "id": "ISSUE-011", "title": "History desktop grid 500px void and mobile toggle vertical wrap", "severity": "medium", "category": "visual", "status": "verified", "commit": "889ab9f" },
+    { "id": "ISSUE-012", "title": "Widget simple-mode expand hidden on touch and missing h1", "severity": "medium", "category": "accessibility", "status": "verified", "commit": "5c55351" },
+    { "id": "ISSUE-013", "title": "Stale help/privacy docs and vocab/videos copy mismatches", "severity": "medium", "category": "content", "status": "verified", "commit": "e112fa0" },
+    { "id": "ISSUE-014", "title": "JA index 5-card orphan grid and bare admin gate", "severity": "low", "category": "visual", "status": "verified", "commit": "7396033" },
+    { "id": "ISSUE-015", "title": "kanaGroupMastered reads nonexistent seen/correct fields", "severity": "medium", "category": "functional", "status": "verified", "commit": "c8ebaf6" },
+    { "id": "ISSUE-016", "title": "build-catalog --check fails on Windows CRLF", "severity": "low", "category": "functional", "status": "verified", "commit": "88209f2" },
+    { "id": "ISSUE-017", "title": "ES2021 numeric separators break ES2020 parser gate", "severity": "medium", "category": "functional", "status": "verified", "commit": "dc84ab2" }
+  ]
 }
