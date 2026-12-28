@@ -14,6 +14,20 @@ import { applySpeechFallback, bindSpeakButtons, SPEAK_ICON } from './speech.js';
 const esc = (s) =>
   String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
+const DIRECT_ERROR_CODES = new Set([
+  'REVISION_CONFLICT', 'STALE_PREVIEW', 'INVALID_DATA', 'ENTRY_CONFLICT', 'QUOTA_EXCEEDED', 'INVALID_OPERATION',
+]);
+
+/**
+ * 將單字簿操作失敗轉成給使用者看的明確訊息；領域驗證錯誤直接呈現原因，
+ * 不誤報為儲存系統失敗。
+ */
+export function libraryActionErrorMessage(error) {
+  return DIRECT_ERROR_CODES.has(error?.code) && error?.message
+    ? error.message
+    : storageMessage(error);
+}
+
 export function initLibraryPage({ lang, words, mount, noticeHost }) {
   const byId = new Map(words.map((word) => [word.id, word]));
   const knownIds = new Set(words.map((word) => word.id));
@@ -49,7 +63,8 @@ export function initLibraryPage({ lang, words, mount, noticeHost }) {
       await promise;
       if (done) say(done);
     } catch (error) {
-      say(`沒有變更：${error?.code === 'REVISION_CONFLICT' || error?.code === 'STALE_PREVIEW' ? error.message : storageMessage(error)}`);
+      say(`沒有變更：${libraryActionErrorMessage(error)}`);
+      if (error?.code === 'INVALID_DATA') return;
     }
     await refresh();
   }
@@ -196,13 +211,24 @@ export function initLibraryPage({ lang, words, mount, noticeHost }) {
     const on = (selector, handler) => shell.querySelectorAll(selector).forEach((node) => node.addEventListener('click', () => handler(node)));
     on('[data-open]', (node) => { selected = node.dataset.open; editing = null; render(); });
     on('[data-create]', () => {
-      const name = shell.querySelector('[data-new-name]').value;
+      const input = shell.querySelector('[data-new-name]');
+      const name = input.value;
+      if (!name.trim()) {
+        say('請輸入單字簿名稱。');
+        input.focus();
+        return;
+      }
       act(service.create(name).then((r) => { if (r.value) selected = r.value.bookId; }), '已建立單字簿。');
     });
     on('[data-rename]', (node) => {
       const book = data.books[node.dataset.rename];
       const name = window.prompt('新的名稱（最多 60 字）', book.name);
-      if (name !== null) act(service.rename(book.bookId, name, book.revision), '已改名。');
+      if (name === null) return;
+      if (!name.trim()) {
+        say('沒有變更：單字簿名稱不可空白。');
+        return;
+      }
+      act(service.rename(book.bookId, name, book.revision), '已改名。');
     });
     on('[data-delete]', (node) => {
       const book = data.books[node.dataset.delete];
