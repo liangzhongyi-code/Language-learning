@@ -87,7 +87,8 @@
   margin-top: 8px;
 }
 
-.word [data-favorite][aria-pressed='true'] {
+.word [data-favorite][aria-pressed='true'],
+.word [data-favorite][aria-pressed='true']:hover:not(:disabled) {
   background: var(--pastel-butter);
   color: var(--warn);
 }

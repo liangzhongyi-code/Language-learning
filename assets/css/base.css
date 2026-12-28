@@ -1078,16 +1078,26 @@ html.no-speech .speak {
   transition: background var(--t-fast), color var(--t-fast), transform var(--t-fast), box-shadow var(--t-fast);
 }
 
-.chip:hover:not(:disabled) {
+.chip:hover:not(:disabled):not([aria-pressed='true']):not(.is-active):not(.on) {
   background: var(--accent-soft);
   transform: translateY(-1px);
 }
 
 .chip[aria-pressed='true'],
-.chip.is-active {
+.chip.is-active,
+.chip.on {
   background: var(--accent);
   color: var(--accent-ink);
   box-shadow: var(--shadow-sm);
+}
+
+.chip[aria-pressed='true']:hover:not(:disabled),
+.chip.is-active:hover:not(:disabled),
+.chip.on:hover:not(:disabled) {
+  background: var(--accent);
+  color: var(--accent-ink);
+  box-shadow: var(--shadow-md);
+  transform: translateY(-1px);
 }
 
 .chip .n {
